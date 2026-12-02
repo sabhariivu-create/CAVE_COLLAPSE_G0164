@@ -19,7 +19,11 @@
       [0.7, 0.7, 0.26, 0.06],
       [0.79, 0.6, 0.15, 0.04]
     ],
-    hazards: [[0.41, 0.79, 0.022], [0.68, 0.79, 0.022]]
+    hazards: [[0.41, 0.79, 0.022], [0.68, 0.79, 0.022]],
+    interactables: [
+      { x: 0.54, y: 0.47, radiusX: 0.11, radiusY: 0.14, label: "the wall torch" },
+      { x: 0.72, y: 0.75, radiusX: 0.11, radiusY: 0.14, label: "the glowing crystal" }
+    ]
   };
 
   function createPlayer() {
@@ -1082,7 +1086,7 @@
       this.gameHeading.textContent = paused ? "Descent paused." : "The descent begins here.";
       this.gameMessage.textContent = paused
         ? "Take a breath. Resume when you are ready."
-        : "A/D move, Shift run, W/Up jump. Avoid sharp rocks. P/Space pauses.";
+        : "A/D or arrows move, W/Up/Space jump, E interact, Shift run, S/Down fall, P pause.";
       this.pauseButton.textContent = paused ? "RESUME DESCENT" : "PAUSE DESCENT";
     }
 
@@ -1103,15 +1107,29 @@
       this.lastFrameTime = 0;
     }
 
+    interact() {
+      const player = this.state.player;
+      const centerY = player.y - CAVE_WORLD.playerHeight / 2;
+      const target = CAVE_WORLD.interactables.find((object) =>
+        Math.abs(player.x - object.x) <= object.radiusX &&
+        Math.abs(centerY - object.y) <= object.radiusY
+      );
+      this.gameMessage.textContent = target
+        ? `You examine ${target.label}.`
+        : "There is nothing nearby to interact with.";
+    }
+
     handleKeyDown(event) {
       const key = event.key.toLowerCase();
       const movementKeys = ["arrowdown", "arrowleft", "arrowright", "a", "d", "s"];
       const jumpKeys = ["arrowup", "w"];
+      const isSpace = event.code === "Space" || key === " ";
+      const jumpKey = isSpace ? "space" : key;
 
-      if (this.state.mode === "playing" && jumpKeys.includes(key)) {
+      if (this.state.mode === "playing" && (jumpKeys.includes(key) || isSpace)) {
         event.preventDefault();
-        if (!this.state.input.keys.has(key)) this.state.input.jumpQueued = true;
-        this.state.input.keys.add(key);
+        if (!this.state.input.keys.has(jumpKey)) this.state.input.jumpQueued = true;
+        this.state.input.keys.add(jumpKey);
         return;
       }
 
@@ -1121,25 +1139,38 @@
         return;
       }
 
+      if (this.state.mode === "playing" && key === "e") {
+        event.preventDefault();
+        if (!event.repeat && !this.state.input.keys.has(key)) this.interact();
+        this.state.input.keys.add(key);
+        return;
+      }
+
       if (this.state.mode === "playing" && key === "shift") {
         this.state.input.keys.add(key);
+        return;
+      }
+
+      if (this.state.mode === "paused" && isSpace) {
+        event.preventDefault();
         return;
       }
 
       if (
         this.state.mode !== "title" &&
         !event.repeat &&
-        (key === "p" || event.code === "Space")
+        key === "p"
       ) {
         event.preventDefault();
         this.handlePause();
-      } else if (key === "escape" && this.state.mode !== "title") {
+      } else if (!event.repeat && key === "escape" && this.state.mode !== "title") {
         this.handleReturn();
       }
     }
 
     handleKeyUp(event) {
-      this.state.input.keys.delete(event.key.toLowerCase());
+      const key = event.code === "Space" || event.key === " " ? "space" : event.key.toLowerCase();
+      this.state.input.keys.delete(key);
     }
 
     clearInput() {
