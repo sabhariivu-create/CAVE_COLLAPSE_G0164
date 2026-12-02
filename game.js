@@ -11,6 +11,8 @@
   const CHECKPOINT_BONUS = 250;
 
   const CAVE_WORLD = {
+    name: "CAVE ESCAPE",
+    difficulty: "EASY",
     floorY: 0.84,
     minX: 0.06,
     maxX: 0.94,
@@ -57,13 +59,79 @@
     ]
   };
 
-  function createCollapseRocks() {
-    return CAVE_WORLD.collapseZones.map((zone) => ({
+  const FINAL_COLLAPSE_WORLD = {
+    name: "FINAL COLLAPSE",
+    difficulty: "HARD",
+    floorY: 0.88,
+    minX: 0.045,
+    maxX: 0.955,
+    start: { x: 0.08, y: 0.88 },
+    exit: { x: 0.94, y: 0.88, radiusX: 0.038, radiusY: 0.045 },
+    safeZones: [
+      { x: 0.045, y: 0.88, width: 0.11 },
+      { x: 0.43, y: 0.88, width: 0.12 },
+      { x: 0.77, y: 0.88, width: 0.1 }
+    ],
+    checkpoints: [
+      { x: 0.08, y: 0.88, label: "RIFT ENTRY" },
+      { x: 0.49, y: 0.88, label: "SHATTERED BRIDGE" },
+      { x: 0.79, y: 0.88, label: "CORE APPROACH" }
+    ],
+    playerHalfWidth: 0.018,
+    playerHeight: 0.105,
+    platforms: [
+      [0.16, 0.73, 0.105, 0.028],
+      [0.39, 0.54, 0.08, 0.026],
+      [0.72, 0.51, 0.08, 0.026],
+      [0.85, 0.7, 0.055, 0.026]
+    ],
+    movingPlatforms: [
+      { id: "western-lift", x: 0.29, y: 0.62, width: 0.09, height: 0.025, amplitudeX: 0.035, amplitudeY: 0.025, speed: 1.1, phase: 0 },
+      { id: "eastern-lift", x: 0.62, y: 0.63, width: 0.09, height: 0.025, amplitudeX: 0.035, amplitudeY: 0.035, speed: 1.45, phase: 1.4 }
+    ],
+    hazards: [
+      [0.33, 0.88, 0.021], [0.57, 0.88, 0.022],
+      [0.71, 0.88, 0.024], [0.9, 0.88, 0.021]
+    ],
+    collapseZones: [
+      { x: 0.44, ceilingY: 0.12, impactY: 0.54, radiusX: 0.024, radiusY: 0.027, triggerRadius: 0.14, triggerHeight: 0.22, warningDuration: 0.78, fallSpeed: 1.8, cooldown: 4.2 },
+      { x: 0.68, ceilingY: 0.08, impactY: 0.51, radiusX: 0.023, radiusY: 0.026, triggerRadius: 0.14, triggerHeight: 0.23, warningDuration: 0.7, fallSpeed: 2, cooldown: 3.8 },
+      { x: 0.84, ceilingY: 0.1, impactY: 0.7, radiusX: 0.025, radiusY: 0.028, triggerRadius: 0.12, triggerHeight: 0.18, warningDuration: 0.62, fallSpeed: 2.2, cooldown: 3.5 }
+    ]
+  };
+
+  function worldFor(levelNumber) {
+    return levelNumber === 2 ? FINAL_COLLAPSE_WORLD : CAVE_WORLD;
+  }
+
+  function platformsForState(state) {
+    const world = worldFor(state.level.number);
+    const fixedPlatforms = world.platforms.map((platform, index) => [
+      platform[0], platform[1], platform[2], platform[3], `fixed-${index}`, false
+    ]);
+    const movingPlatforms = state.movingPlatforms.map((platform) => [
+      platform.x, platform.y, platform.width, platform.height, `moving-${platform.id}`, true
+    ]);
+    return fixedPlatforms.concat(movingPlatforms);
+  }
+
+  function createCollapseRocks(levelNumber = 1) {
+    return worldFor(levelNumber).collapseZones.map((zone) => ({
       zone,
       phase: "idle",
       timer: 0,
       cooldown: 0,
       y: zone.ceilingY
+    }));
+  }
+
+  function createMovingPlatforms(levelNumber = 1) {
+    return (worldFor(levelNumber).movingPlatforms || []).map((platform) => ({
+      ...platform,
+      baseX: platform.x,
+      baseY: platform.y,
+      previousX: platform.x,
+      previousY: platform.y
     }));
   }
 
@@ -75,6 +143,7 @@
       vx: 0,
       vy: 0,
       grounded: true,
+      platformId: null,
       facing: 1,
       moving: false,
       animation: "idle",
@@ -165,13 +234,19 @@
         : 0;
       ctx.save();
       ctx.translate(shakeOffset, 0);
+      if (state.level.number === 2) {
+        this.drawFinalCollapseScene(ctx, w, h, state);
+        ctx.restore();
+        return;
+      }
+
       this.drawDepthLayers(ctx, w, h);
       this.drawCaveWalls(ctx, w, h);
       this.drawStalactites(ctx, w, h);
       this.drawTorchGlow(ctx, w, h, elapsed);
-      this.drawPlatforms(ctx, w, h);
-      this.drawFloor(ctx, w, h);
-      this.drawHazards(ctx, w, h);
+      this.drawPlatforms(ctx, w, h, state);
+      this.drawFloor(ctx, w, h, state);
+      this.drawHazards(ctx, w, h, state);
       this.drawStalagmites(ctx, w, h);
       this.drawCrystals(ctx, w, h, elapsed);
       this.drawTorches(ctx, w, h, elapsed);
@@ -183,6 +258,147 @@
       this.drawCollapseEffects(ctx, w, h, state);
       this.drawFog(ctx, w, h, elapsed);
       this.drawMotes(ctx, elapsed);
+      ctx.restore();
+    }
+
+    drawFinalCollapseScene(ctx, w, h, state) {
+      this.drawFinalCollapseBackground(ctx, w, h, state.elapsed);
+      this.drawPlatforms(ctx, w, h, state);
+      this.drawFloor(ctx, w, h, state);
+      this.drawHazards(ctx, w, h, state);
+      this.drawFinalCollapseCrystals(ctx, w, h, state.elapsed);
+      this.drawLevelFeatures(ctx, w, h, state);
+      this.drawCollapseHazards(ctx, w, h, state);
+      this.drawExplorer(ctx, w, h, state.player, state.elapsed);
+      this.drawCollapseEffects(ctx, w, h, state);
+      this.drawFinalCollapseFog(ctx, w, h, state.elapsed);
+      this.drawMotes(ctx, state.elapsed);
+    }
+
+    drawFinalCollapseBackground(ctx, w, h, elapsed) {
+      const depth = ctx.createLinearGradient(0, 0, w * 0.3, h);
+      depth.addColorStop(0, "#080b13");
+      depth.addColorStop(0.42, "#17202c");
+      depth.addColorStop(0.72, "#0b111c");
+      depth.addColorStop(1, "#05070d");
+      ctx.fillStyle = depth;
+      ctx.fillRect(0, 0, w, h);
+
+      const abyssGlow = ctx.createRadialGradient(w * 0.54, h * 0.72, 0, w * 0.54, h * 0.72, w * 0.58);
+      abyssGlow.addColorStop(0, "rgba(54, 118, 143, 0.19)");
+      abyssGlow.addColorStop(0.42, "rgba(32, 63, 91, 0.12)");
+      abyssGlow.addColorStop(1, "rgba(4, 8, 15, 0)");
+      ctx.fillStyle = abyssGlow;
+      ctx.fillRect(0, h * 0.18, w, h * 0.82);
+
+      ctx.fillStyle = "rgba(3, 6, 12, 0.78)";
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.53);
+      ctx.lineTo(w * 0.1, h * 0.45);
+      ctx.lineTo(w * 0.2, h * 0.51);
+      ctx.lineTo(w * 0.32, h * 0.4);
+      ctx.lineTo(w * 0.42, h * 0.49);
+      ctx.lineTo(w * 0.54, h * 0.34);
+      ctx.lineTo(w * 0.68, h * 0.48);
+      ctx.lineTo(w * 0.8, h * 0.39);
+      ctx.lineTo(w * 0.91, h * 0.48);
+      ctx.lineTo(w, h * 0.42);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(15, 25, 38, 0.78)";
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.7);
+      ctx.lineTo(w * 0.13, h * 0.62);
+      ctx.lineTo(w * 0.27, h * 0.68);
+      ctx.lineTo(w * 0.4, h * 0.58);
+      ctx.lineTo(w * 0.56, h * 0.7);
+      ctx.lineTo(w * 0.71, h * 0.59);
+      ctx.lineTo(w * 0.86, h * 0.68);
+      ctx.lineTo(w, h * 0.58);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(95, 155, 181, 0.16)";
+      ctx.lineWidth = Math.max(1, w * 0.0015);
+      ctx.beginPath();
+      ctx.moveTo(w * 0.08, h * 0.12);
+      ctx.lineTo(w * 0.19, h * 0.29);
+      ctx.lineTo(w * 0.15, h * 0.4);
+      ctx.moveTo(w * 0.88, h * 0.1);
+      ctx.lineTo(w * 0.79, h * 0.25);
+      ctx.lineTo(w * 0.84, h * 0.37);
+      ctx.moveTo(w * 0.36, h * 0.2);
+      ctx.lineTo(w * 0.4, h * 0.3);
+      ctx.moveTo(w * 0.62, h * 0.13);
+      ctx.lineTo(w * 0.58, h * 0.29);
+      ctx.stroke();
+
+      for (let index = 0; index < 6; index += 1) {
+        const x = w * (0.12 + index * 0.15);
+        const pulse = 0.55 + Math.sin(elapsed * 1.4 + index) * 0.18;
+        const glow = ctx.createRadialGradient(x, h * (0.53 + (index % 2) * 0.08), 0, x, h * 0.58, h * 0.13);
+        glow.addColorStop(0, `rgba(77, 186, 202, ${0.1 * pulse})`);
+        glow.addColorStop(1, "rgba(35, 101, 139, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(x - h * 0.13, h * 0.43, h * 0.26, h * 0.3);
+      }
+    }
+
+    drawFinalCollapseCrystals(ctx, w, h, elapsed) {
+      [[0.12, 0.82, 0.08], [0.3, 0.69, 0.045], [0.67, 0.82, 0.09], [0.88, 0.63, 0.055]].forEach(([x, y, size], index) => {
+        const centerX = w * x;
+        const baseY = h * y;
+        const crystalHeight = h * size;
+        const flicker = 0.84 + Math.sin(elapsed * 2.8 + index) * 0.16;
+        const glow = ctx.createRadialGradient(centerX, baseY - crystalHeight * 0.45, 0, centerX, baseY, crystalHeight * 1.9);
+        glow.addColorStop(0, `rgba(92, 207, 220, ${0.21 * flicker})`);
+        glow.addColorStop(1, "rgba(31, 119, 164, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(centerX - crystalHeight * 2, baseY - crystalHeight * 2, crystalHeight * 4, crystalHeight * 2.4);
+
+        ctx.fillStyle = index % 2 ? "#387f95" : "#4a91a4";
+        ctx.beginPath();
+        ctx.moveTo(centerX - crystalHeight * 0.16, baseY);
+        ctx.lineTo(centerX - crystalHeight * 0.08, baseY - crystalHeight * 0.68);
+        ctx.lineTo(centerX + crystalHeight * 0.02, baseY - crystalHeight);
+        ctx.lineTo(centerX + crystalHeight * 0.16, baseY - crystalHeight * 0.45);
+        ctx.lineTo(centerX + crystalHeight * 0.2, baseY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "rgba(179, 246, 239, 0.6)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(centerX + crystalHeight * 0.02, baseY - crystalHeight * 0.9);
+        ctx.lineTo(centerX - crystalHeight * 0.03, baseY - crystalHeight * 0.12);
+        ctx.stroke();
+      });
+    }
+
+    drawFinalCollapseFog(ctx, w, h, elapsed) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const fog = ctx.createLinearGradient(0, h * 0.64, 0, h);
+      fog.addColorStop(0, "rgba(54, 111, 139, 0)");
+      fog.addColorStop(0.45, "rgba(59, 126, 149, 0.07)");
+      fog.addColorStop(1, "rgba(41, 93, 126, 0.15)");
+      ctx.fillStyle = fog;
+      ctx.fillRect(0, h * 0.64, w, h * 0.36);
+
+      [0.28, 0.72].forEach((x, index) => {
+        const centerX = w * (x + Math.sin(elapsed * 0.18 + index) * 0.025);
+        const centerY = h * (0.75 + index * 0.05);
+        const radius = w * 0.24;
+        const drift = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
+        drift.addColorStop(0, "rgba(79, 159, 182, 0.09)");
+        drift.addColorStop(1, "rgba(39, 93, 127, 0)");
+        ctx.fillStyle = drift;
+        ctx.fillRect(centerX - radius, centerY - radius * 0.5, radius * 2, radius);
+      });
       ctx.restore();
     }
 
@@ -378,15 +594,15 @@
       });
     }
 
-    drawPlatforms(ctx, w, h) {
-      CAVE_WORLD.platforms.forEach(([x, y, width, height], index) => {
+    drawPlatforms(ctx, w, h, state) {
+      platformsForState(state).forEach(([x, y, width, height, id, moving], index) => {
         const left = w * x;
         const top = h * y;
         const span = w * width;
         const depth = h * height;
         const rock = ctx.createLinearGradient(0, top, 0, top + depth);
-        rock.addColorStop(0, index % 2 === 0 ? "#485343" : "#374236");
-        rock.addColorStop(0.22, "#303a30");
+        rock.addColorStop(0, moving ? "#73c7ca" : state.level.number === 2 ? "#4c5869" : index % 2 === 0 ? "#485343" : "#374236");
+        rock.addColorStop(0.22, state.level.number === 2 ? "#2d3747" : "#303a30");
         rock.addColorStop(1, "#151c17");
         ctx.fillStyle = rock;
         ctx.beginPath();
@@ -399,7 +615,9 @@
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = "rgba(179, 194, 146, 0.24)";
+        ctx.strokeStyle = moving
+          ? "rgba(164, 248, 238, 0.8)"
+          : state.level.number === 2 ? "rgba(146, 186, 202, 0.3)" : "rgba(179, 194, 146, 0.24)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(left + span * 0.18, top + 1);
@@ -408,11 +626,57 @@
         ctx.moveTo(left + span * 0.48, top + depth * 0.4);
         ctx.lineTo(left + span * 0.4, top + depth * 0.78);
         ctx.stroke();
+
+        if (moving) {
+          ctx.save();
+          ctx.shadowColor = "#62dbe0";
+          ctx.shadowBlur = Math.max(4, h * 0.012);
+          ctx.strokeStyle = "rgba(117, 244, 241, 0.85)";
+          ctx.lineWidth = Math.max(1.5, h * 0.0025);
+          ctx.beginPath();
+          ctx.moveTo(left + span * 0.24, top + depth * 0.18);
+          ctx.lineTo(left + span * 0.76, top + depth * 0.18);
+          ctx.stroke();
+          ctx.restore();
+        }
       });
     }
 
-    drawFloor(ctx, w, h) {
-      const floorY = h * CAVE_WORLD.floorY;
+    drawFloor(ctx, w, h, state) {
+      const world = worldFor(state.level.number);
+      const floorY = h * world.floorY;
+      if (state.level.number === 2) {
+        const floor = ctx.createLinearGradient(0, floorY, 0, h);
+        floor.addColorStop(0, "#313b49");
+        floor.addColorStop(0.24, "#1a2433");
+        floor.addColorStop(1, "#080c14");
+        ctx.fillStyle = floor;
+        ctx.beginPath();
+        ctx.moveTo(0, floorY + h * 0.035);
+        ctx.lineTo(w * 0.12, floorY - h * 0.006);
+        ctx.lineTo(w * 0.26, floorY + h * 0.02);
+        ctx.lineTo(w * 0.42, floorY - h * 0.01);
+        ctx.lineTo(w * 0.6, floorY + h * 0.012);
+        ctx.lineTo(w * 0.77, floorY - h * 0.008);
+        ctx.lineTo(w, floorY + h * 0.02);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(69, 186, 198, 0.25)";
+        ctx.lineWidth = Math.max(1, w * 0.0014);
+        ctx.beginPath();
+        ctx.moveTo(w * 0.2, floorY + h * 0.045);
+        ctx.lineTo(w * 0.24, floorY + h * 0.075);
+        ctx.lineTo(w * 0.22, floorY + h * 0.105);
+        ctx.moveTo(w * 0.62, floorY + h * 0.04);
+        ctx.lineTo(w * 0.58, floorY + h * 0.075);
+        ctx.lineTo(w * 0.65, floorY + h * 0.12);
+        ctx.stroke();
+        return;
+      }
+
       const floor = ctx.createLinearGradient(0, floorY, 0, h);
       floor.addColorStop(0, "#303a2e");
       floor.addColorStop(0.22, "#202a21");
@@ -446,13 +710,14 @@
       ctx.stroke();
     }
 
-    drawHazards(ctx, w, h) {
-      CAVE_WORLD.hazards.forEach(([x, y, radius], index) => {
+    drawHazards(ctx, w, h, state) {
+      const world = worldFor(state.level.number);
+      world.hazards.forEach(([x, y, radius], index) => {
         const centerX = w * x;
         const baseY = h * (y + 0.015);
         const halfWidth = w * radius;
-        const height = h * (index === 0 ? 0.038 : 0.045);
-        ctx.fillStyle = "#202a21";
+        const height = h * (state.level.number === 2 ? 0.052 : index === 0 ? 0.038 : 0.045);
+        ctx.fillStyle = state.level.number === 2 ? "#171b25" : "#202a21";
         ctx.beginPath();
         ctx.moveTo(centerX - halfWidth, baseY);
         ctx.lineTo(centerX - halfWidth * 0.64, baseY - height * 0.6);
@@ -463,7 +728,9 @@
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = "rgba(172, 188, 137, 0.32)";
+        ctx.strokeStyle = state.level.number === 2
+          ? "rgba(245, 126, 91, 0.58)"
+          : "rgba(172, 188, 137, 0.32)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(centerX - halfWidth * 0.56, baseY - height * 0.59);
@@ -584,26 +851,31 @@
 
     drawLevelFeatures(ctx, w, h, state) {
       ctx.save();
+      const world = worldFor(state.level.number);
+      const finalCollapse = state.level.number === 2;
+      const checkpointColor = finalCollapse ? "#63dbe2" : "#d5f36b";
 
-      CAVE_WORLD.safeZones.forEach((zone, index) => {
+      world.safeZones.forEach((zone, index) => {
         const centerX = w * (zone.x + zone.width / 2);
         const surfaceY = h * zone.y;
         const radiusX = w * zone.width * 0.72;
         const glow = ctx.createRadialGradient(centerX, surfaceY, 0, centerX, surfaceY, radiusX);
-        glow.addColorStop(0, "rgba(172, 210, 117, 0.16)");
-        glow.addColorStop(0.55, "rgba(115, 160, 94, 0.09)");
-        glow.addColorStop(1, "rgba(70, 116, 72, 0)");
+        glow.addColorStop(0, finalCollapse ? "rgba(68, 185, 206, 0.16)" : "rgba(172, 210, 117, 0.16)");
+        glow.addColorStop(0.55, finalCollapse ? "rgba(53, 121, 164, 0.09)" : "rgba(115, 160, 94, 0.09)");
+        glow.addColorStop(1, finalCollapse ? "rgba(31, 76, 110, 0)" : "rgba(70, 116, 72, 0)");
         ctx.fillStyle = glow;
         ctx.fillRect(centerX - radiusX, surfaceY - h * 0.06, radiusX * 2, h * 0.12);
 
-        ctx.strokeStyle = index === 1 ? "rgba(198, 226, 130, 0.3)" : "rgba(153, 191, 118, 0.2)";
+        ctx.strokeStyle = finalCollapse
+          ? index === 1 ? "rgba(111, 226, 233, 0.33)" : "rgba(90, 163, 199, 0.22)"
+          : index === 1 ? "rgba(198, 226, 130, 0.3)" : "rgba(153, 191, 118, 0.2)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.ellipse(centerX, surfaceY, w * zone.width * 0.4, h * 0.012, 0, 0, Math.PI * 2);
         ctx.stroke();
       });
 
-      CAVE_WORLD.checkpoints.forEach((checkpoint, index) => {
+      world.checkpoints.forEach((checkpoint, index) => {
         const x = w * checkpoint.x;
         const floorY = h * checkpoint.y;
         const active = index <= state.level.checkpointIndex;
@@ -611,25 +883,27 @@
         const beaconY = floorY - h * 0.085;
         const radius = h * (active ? 0.055 : 0.038);
         const beacon = ctx.createRadialGradient(x, beaconY, 0, x, beaconY, radius);
-        beacon.addColorStop(0, active ? `rgba(211, 243, 107, ${0.22 * pulse})` : "rgba(159, 173, 131, 0.12)");
-        beacon.addColorStop(1, "rgba(125, 157, 89, 0)");
+        beacon.addColorStop(0, active
+          ? finalCollapse ? `rgba(99, 219, 226, ${0.25 * pulse})` : `rgba(211, 243, 107, ${0.22 * pulse})`
+          : finalCollapse ? "rgba(126, 158, 177, 0.12)" : "rgba(159, 173, 131, 0.12)");
+        beacon.addColorStop(1, finalCollapse ? "rgba(50, 119, 160, 0)" : "rgba(125, 157, 89, 0)");
         ctx.fillStyle = beacon;
         ctx.fillRect(x - radius, beaconY - radius, radius * 2, radius * 2);
 
-        ctx.fillStyle = active ? "#b9d778" : "#68715b";
+        ctx.fillStyle = active ? checkpointColor : finalCollapse ? "#596774" : "#68715b";
         ctx.fillRect(x - w * 0.003, beaconY, w * 0.006, floorY - beaconY);
-        ctx.fillStyle = active ? "#d5f36b" : "#8a927a";
+        ctx.fillStyle = active ? checkpointColor : finalCollapse ? "#7a8995" : "#8a927a";
         ctx.beginPath();
         ctx.arc(x, beaconY, h * 0.012, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = active ? "#d9e8ba" : "rgba(200, 206, 185, 0.6)";
+        ctx.fillStyle = active ? "#d9e8ba" : finalCollapse ? "rgba(170, 192, 206, 0.6)" : "rgba(200, 206, 185, 0.6)";
         ctx.font = `${Math.max(8, h * 0.012)}px Consolas, "Courier New", monospace`;
         ctx.textAlign = "center";
         ctx.fillText(checkpoint.label, x, floorY - h * 0.13);
       });
 
-      const exit = CAVE_WORLD.exit;
+      const exit = world.exit;
       const exitX = w * exit.x;
       const exitFloor = h * exit.y;
       const doorWidth = w * 0.06;
@@ -637,13 +911,15 @@
       const doorTop = exitFloor - doorHeight;
       const exitUnlocked = CAVE_WORLD.tools.every((tool) => state.inventory[tool.id]);
       const doorGlow = ctx.createRadialGradient(exitX, doorTop + doorHeight * 0.6, 0, exitX, doorTop + doorHeight * 0.6, w * 0.12);
-      doorGlow.addColorStop(0, state.level.complete || exitUnlocked ? "rgba(211, 243, 107, 0.3)" : "rgba(196, 177, 108, 0.18)");
-      doorGlow.addColorStop(1, "rgba(113, 132, 81, 0)");
+      doorGlow.addColorStop(0, state.level.complete || exitUnlocked
+        ? finalCollapse ? "rgba(84, 212, 226, 0.32)" : "rgba(211, 243, 107, 0.3)"
+        : "rgba(196, 177, 108, 0.18)");
+      doorGlow.addColorStop(1, finalCollapse ? "rgba(29, 100, 145, 0)" : "rgba(113, 132, 81, 0)");
       ctx.fillStyle = doorGlow;
       ctx.fillRect(exitX - w * 0.12, doorTop - h * 0.03, w * 0.24, doorHeight + h * 0.08);
 
-      ctx.fillStyle = "#182019";
-      ctx.strokeStyle = state.level.complete || exitUnlocked ? "#d5f36b" : "#a8a06a";
+      ctx.fillStyle = finalCollapse ? "#101722" : "#182019";
+      ctx.strokeStyle = state.level.complete || exitUnlocked ? checkpointColor : "#a8a06a";
       ctx.lineWidth = Math.max(2, w * 0.002);
       ctx.beginPath();
       ctx.moveTo(exitX - doorWidth / 2, exitFloor);
@@ -654,7 +930,7 @@
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = state.level.complete || exitUnlocked ? "#b8d76e" : "#89966b";
+      ctx.fillStyle = state.level.complete || exitUnlocked ? finalCollapse ? "#62cbd4" : "#b8d76e" : "#89966b";
       ctx.fillRect(exitX - doorWidth * 0.31, doorTop + doorHeight * 0.4, doorWidth * 0.62, doorHeight * 0.6);
       if (!exitUnlocked) {
         ctx.strokeStyle = "#c1b27b";
@@ -675,14 +951,15 @@
       ctx.beginPath();
       ctx.arc(exitX + doorWidth * 0.19, doorTop + doorHeight * 0.72, Math.max(1.5, w * 0.002), 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#d9e8ba";
+      ctx.fillStyle = finalCollapse ? "#c0f7f4" : "#d9e8ba";
       ctx.font = `${Math.max(8, h * 0.014)}px Consolas, "Courier New", monospace`;
       ctx.textAlign = "center";
-      ctx.fillText(exitUnlocked ? "EXIT" : "LOCKED", exitX, doorTop - h * 0.025);
+      ctx.fillText(exitUnlocked ? finalCollapse ? "FINAL EXIT" : "EXIT" : "LOCKED", exitX, doorTop - h * 0.025);
       ctx.restore();
     }
 
     drawCollectibles(ctx, w, h, state) {
+      if (state.level.number !== 1) return;
       CAVE_WORLD.tools.forEach((tool, index) => {
         if (state.inventory[tool.id]) return;
 
@@ -1225,16 +1502,17 @@
       this.returnButton = document.getElementById("return-button");
       this.restartButton = document.getElementById("restart-button");
       this.completionScreen = document.getElementById("completion-screen");
+      this.completionHeading = document.getElementById("completion-heading");
+      this.completionMessage = document.getElementById("completion-message");
+      this.completionBadge = document.getElementById("completion-badge");
       this.completionScore = document.getElementById("completion-score");
       this.completionItems = document.getElementById("completion-items");
       this.completionCheckpoints = document.getElementById("completion-checkpoints");
       this.continueLevel2Button = document.getElementById("continue-level2-button");
       this.completionReturnButton = document.getElementById("completion-return-button");
-      this.levelTwoScreen = document.getElementById("level-two-screen");
-      this.levelTwoScore = document.getElementById("level-two-score");
-      this.levelTwoCheckpoints = document.getElementById("level-two-checkpoints");
-      this.levelTwoItems = document.getElementById("level-two-items");
-      this.levelTwoReturnButton = document.getElementById("level-two-return-button");
+      this.levelBadge = document.getElementById("level-badge");
+      this.sceneSector = document.getElementById("scene-sector");
+      this.sceneArea = document.getElementById("scene-area");
       this.gameHeading = document.getElementById("game-heading");
       this.gameMessage = document.getElementById("game-message");
       this.levelObjective = document.getElementById("level-objective");
@@ -1254,10 +1532,11 @@
         healthDamageTimer: 0,
         player: createPlayer(),
         input: { keys: new Set(), jumpQueued: false },
-        level: { checkpointIndex: 0, complete: false, gameOver: false },
+        level: { number: 1, checkpointIndex: 0, complete: false, gameOver: false },
         inventory: { torch: false, rope: false, pickaxe: false },
         collectionEffect: null,
-        collapseRocks: createCollapseRocks(),
+        movingPlatforms: createMovingPlatforms(1),
+        collapseRocks: createCollapseRocks(1),
         collapseImpacts: [],
         debrisParticles: [],
         collapseRecovery: 0,
@@ -1294,7 +1573,6 @@
             this.pauseButton.addEventListener("click", this.handlePause);
             this.returnButton.addEventListener("click", this.handleReturn);
             this.completionReturnButton.addEventListener("click", this.handleReturn);
-            this.levelTwoReturnButton.addEventListener("click", this.handleReturn);
           }
           if (index === BOOT_STEPS.length - 1) {
             this.loadingBlock.hidden = true;
@@ -1344,6 +1622,9 @@
       }
 
       const player = this.state.player;
+      const world = this.getWorld();
+      this.updateMovingPlatforms(player);
+      const platforms = this.getPlatforms();
       const keys = this.state.input.keys;
       player.damageTimer = Math.max(0, player.damageTimer - delta);
       player.invulnerability = Math.max(0, player.invulnerability - delta);
@@ -1361,6 +1642,7 @@
 
       if (player.grounded && !this.hasPlatformSupport(player)) {
         player.grounded = false;
+        player.platformId = null;
       }
       if (this.state.input.jumpQueued) {
         if (player.grounded && player.damageTimer === 0) {
@@ -1371,10 +1653,10 @@
       }
 
       const previousX = player.x;
-      const halfWidth = CAVE_WORLD.playerHalfWidth;
+      const halfWidth = world.playerHalfWidth;
       player.x += player.vx * delta;
-      const minX = CAVE_WORLD.minX + halfWidth;
-      const maxX = CAVE_WORLD.maxX - halfWidth;
+      const minX = world.minX + halfWidth;
+      const maxX = world.maxX - halfWidth;
       if (player.x < minX || player.x > maxX) {
         player.x = Math.max(minX, Math.min(maxX, player.x));
         player.vx = 0;
@@ -1390,31 +1672,34 @@
       }
       let nextY = player.y + player.vy * delta;
       let landingY = null;
+      let landingPlatformId = null;
 
       if (player.vy >= 0) {
-        CAVE_WORLD.platforms.forEach(([x, y, width]) => {
+        platforms.forEach(([x, y, width, , platformId]) => {
           const overlapsX = player.x + halfWidth > x && player.x - halfWidth < x + width;
           if (overlapsX && previousY <= y && nextY >= y && (landingY === null || y < landingY)) {
             landingY = y;
+            landingPlatformId = platformId;
           }
         });
         if (
-          previousY <= CAVE_WORLD.floorY &&
-          nextY >= CAVE_WORLD.floorY &&
-          (landingY === null || CAVE_WORLD.floorY < landingY)
+          previousY <= world.floorY &&
+          nextY >= world.floorY &&
+          (landingY === null || world.floorY < landingY)
         ) {
-          landingY = CAVE_WORLD.floorY;
+          landingY = world.floorY;
+          landingPlatformId = null;
         }
       } else {
-        CAVE_WORLD.platforms.forEach(([x, y, width, height]) => {
+        platforms.forEach(([x, y, width, height]) => {
           const overlapsX = player.x + halfWidth > x && player.x - halfWidth < x + width;
           const underside = y + height;
           if (
             overlapsX &&
-            previousY - CAVE_WORLD.playerHeight >= underside &&
-            nextY - CAVE_WORLD.playerHeight <= underside
+            previousY - world.playerHeight >= underside &&
+            nextY - world.playerHeight <= underside
           ) {
-            nextY = underside + CAVE_WORLD.playerHeight;
+            nextY = underside + world.playerHeight;
             player.vy = 0;
           }
         });
@@ -1424,13 +1709,15 @@
         nextY = landingY;
         player.vy = 0;
         player.grounded = true;
+        player.platformId = landingPlatformId;
       } else {
         player.grounded = false;
+        player.platformId = null;
       }
       player.y = nextY;
 
       if (player.grounded && player.invulnerability === 0) {
-        const hazard = CAVE_WORLD.hazards.find(([x, y, radius]) =>
+        const hazard = world.hazards.find(([x, y, radius]) =>
           Math.abs(player.y - y) < 0.025 && Math.abs(player.x - x) < radius + halfWidth
         );
         if (hazard) this.damagePlayer(player, hazard[0]);
@@ -1462,19 +1749,43 @@
       this.checkLevelProgress(player);
     }
 
+    getWorld() {
+      return worldFor(this.state.level.number);
+    }
+
+    getPlatforms() {
+      return platformsForState(this.state);
+    }
+
+    updateMovingPlatforms(player) {
+      this.state.movingPlatforms.forEach((platform) => {
+        platform.previousX = platform.x;
+        platform.previousY = platform.y;
+        const phase = this.state.elapsed * platform.speed + platform.phase;
+        platform.x = platform.baseX + Math.sin(phase) * platform.amplitudeX;
+        platform.y = platform.baseY + Math.cos(phase) * platform.amplitudeY;
+        if (player.grounded && player.platformId === `moving-${platform.id}`) {
+          player.x += platform.x - platform.previousX;
+          player.y += platform.y - platform.previousY;
+        }
+      });
+    }
+
     hasPlatformSupport(player) {
-      if (player.y >= CAVE_WORLD.floorY - 0.002) return true;
-      return CAVE_WORLD.platforms.some(([x, y, width]) =>
+      const world = this.getWorld();
+      if (player.y >= world.floorY - 0.002) return true;
+      return this.getPlatforms().some(([x, y, width]) =>
         Math.abs(player.y - y) < 0.002 &&
-        player.x + CAVE_WORLD.playerHalfWidth > x &&
-        player.x - CAVE_WORLD.playerHalfWidth < x + width
+        player.x + world.playerHalfWidth > x &&
+        player.x - world.playerHalfWidth < x + width
       );
     }
 
     resolvePlatformSides(player, previousX) {
-      const halfWidth = CAVE_WORLD.playerHalfWidth;
-      const bodyTop = player.y - CAVE_WORLD.playerHeight;
-      CAVE_WORLD.platforms.forEach(([x, y, width, height]) => {
+      const world = this.getWorld();
+      const halfWidth = world.playerHalfWidth;
+      const bodyTop = player.y - world.playerHeight;
+      this.getPlatforms().forEach(([x, y, width, height]) => {
         const overlapsY = player.y > y + 0.002 && bodyTop < y + height;
         if (!overlapsY) return;
 
@@ -1600,9 +1911,10 @@
 
     fallingRockTouchesPlayer(player, rock) {
       const zone = rock.zone;
-      const playerLeft = player.x - CAVE_WORLD.playerHalfWidth;
-      const playerRight = player.x + CAVE_WORLD.playerHalfWidth;
-      const playerTop = player.y - CAVE_WORLD.playerHeight;
+      const world = this.getWorld();
+      const playerLeft = player.x - world.playerHalfWidth;
+      const playerRight = player.x + world.playerHalfWidth;
+      const playerTop = player.y - world.playerHeight;
       const rockLeft = zone.x - zone.radiusX;
       const rockRight = zone.x + zone.radiusX;
       const rockTop = rock.y;
@@ -1637,7 +1949,7 @@
     }
 
     resetCollapseState() {
-      this.state.collapseRocks = createCollapseRocks();
+      this.state.collapseRocks = createCollapseRocks(this.state.level.number);
       this.state.collapseImpacts = [];
       this.state.debrisParticles = [];
       this.state.collapseRecovery = 0;
@@ -1645,15 +1957,16 @@
     }
 
     isAtExit(player) {
-      const exit = CAVE_WORLD.exit;
+      const exit = this.getWorld().exit;
       return player.grounded &&
         Math.abs(player.x - exit.x) <= exit.radiusX &&
         Math.abs(player.y - exit.y) <= exit.radiusY;
     }
 
     checkLevelProgress(player) {
+      const world = this.getWorld();
       const nextCheckpointIndex = this.state.level.checkpointIndex + 1;
-      const checkpoint = CAVE_WORLD.checkpoints[nextCheckpointIndex];
+      const checkpoint = world.checkpoints[nextCheckpointIndex];
       if (
         checkpoint &&
         Math.abs(player.x - checkpoint.x) <= 0.04 &&
@@ -1676,6 +1989,7 @@
 
     completeLevel() {
       const player = this.state.player;
+      const finalLevel = this.state.level.number === 2;
       if (
         this.state.level.complete ||
         this.state.level.gameOver ||
@@ -1702,54 +2016,63 @@
       }
       this.clearInput();
       this.gameScreen.hidden = true;
+      this.completionHeading.textContent = finalLevel ? "FINAL COLLAPSE COMPLETE" : "CAVE ESCAPE COMPLETE";
+      this.completionMessage.textContent = finalLevel
+        ? "You crossed the last chasm and escaped the final collapse."
+        : "You escaped the cave with the complete survival kit.";
+      this.completionBadge.textContent = finalLevel
+        ? "FINAL COLLAPSE / LEVEL 2"
+        : "CAVE ESCAPE / LEVEL 1";
+      this.continueLevel2Button.hidden = finalLevel;
+      this.completionReturnButton.textContent = "RETURN TO TITLE";
       this.updateCompletionSummary();
       this.completionScreen.hidden = false;
-      this.canvas.setAttribute("aria-label", "Cave Escape completed with the exit open");
-      this.continueLevel2Button.focus();
+      this.canvas.setAttribute("aria-label", `${this.getWorld().name} completed with the final exit open`);
+      (finalLevel ? this.completionReturnButton : this.continueLevel2Button).focus();
     }
 
     updateCompletionSummary() {
       const score = String(this.state.score).padStart(6, "0");
       const checkpoints = this.state.level.checkpointIndex;
-      const checkpointTotal = CAVE_WORLD.checkpoints.length - 1;
+      const checkpointTotal = this.getWorld().checkpoints.length - 1;
       this.completionScore.textContent = score;
       this.completionCheckpoints.textContent = `${checkpoints} / ${checkpointTotal}`;
-      this.levelTwoScore.textContent = score;
-      this.levelTwoCheckpoints.textContent = `${checkpoints} / ${checkpointTotal}`;
 
-      [
-        [this.completionItems, "collected"],
-        [this.levelTwoItems, "carried"]
-      ].forEach(([list, label]) => {
-        list.textContent = "";
-        CAVE_WORLD.tools.forEach((tool) => {
-          const item = document.createElement("li");
-          const collected = this.state.inventory[tool.id];
-          item.textContent = `${tool.name} — ${collected ? label : "not collected"}`;
-          item.dataset.collected = String(collected);
-          list.appendChild(item);
-        });
+      this.completionItems.textContent = "";
+      CAVE_WORLD.tools.forEach((tool) => {
+        const item = document.createElement("li");
+        const collected = this.state.inventory[tool.id];
+        item.textContent = `${tool.name} — ${collected ? "collected" : "not collected"}`;
+        item.dataset.collected = String(collected);
+        this.completionItems.appendChild(item);
       });
     }
 
     handleContinueLevel2() {
-      if (!this.state.level.complete || !this.hasAllTools()) return;
-      this.state.mode = "level2";
-      this.completionScreen.hidden = true;
-      this.levelTwoScreen.hidden = false;
-      this.continueLevel2Button.blur();
-      this.levelTwoReturnButton.focus();
+      if (
+        this.state.level.number !== 1 ||
+        !this.state.level.complete ||
+        !this.hasAllTools()
+      ) {
+        return;
+      }
+      this.startLevel(2, false, this.state.player.health);
     }
 
     updateLevelObjective() {
+      const world = this.getWorld();
       const checkpointCount = this.state.level.checkpointIndex;
-      const checkpointTotal = CAVE_WORLD.checkpoints.length - 1;
+      const checkpointTotal = world.checkpoints.length - 1;
       const toolsCollected = CAVE_WORLD.tools.filter((tool) => this.state.inventory[tool.id]).length;
       this.levelObjective.textContent = this.state.level.complete
-        ? "Objective complete — you escaped the cave."
-        : toolsCollected === CAVE_WORLD.tools.length
-          ? `Tools secured. Reach the exit and press E. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
-          : `Collect all tools (${toolsCollected}/${CAVE_WORLD.tools.length}), then reach the exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`;
+        ? this.state.level.number === 2
+          ? "Final objective complete — the cave is behind you."
+          : "Objective complete — you escaped the cave."
+        : this.state.level.number === 2
+          ? `Survive the final collapse and reach the exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
+          : toolsCollected === CAVE_WORLD.tools.length
+            ? `Tools secured. Reach the exit and press E. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
+            : `Collect all tools (${toolsCollected}/${CAVE_WORLD.tools.length}), then reach the exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`;
     }
 
     updateInventoryHud() {
@@ -1790,33 +2113,48 @@
     }
 
     handleStart() {
-      this.startLevel(this.state.level.complete || this.state.level.gameOver);
+      const newRun = this.state.level.complete || this.state.level.gameOver;
+      const levelNumber = newRun ? 1 : this.state.level.number;
+      const health = levelNumber === 1 || newRun ? MAX_HEALTH : this.state.player.health;
+      this.startLevel(levelNumber, newRun, health);
     }
 
     handleRestart() {
-      this.startLevel(true);
+      const levelNumber = this.state.level.number;
+      this.startLevel(levelNumber, levelNumber === 1, MAX_HEALTH);
     }
 
-    startLevel(resetProgress) {
+    startLevel(levelNumber = 1, resetProgress = false, health = MAX_HEALTH) {
       if (resetProgress) {
         this.state.score = 0;
         this.state.inventory = { torch: false, rope: false, pickaxe: false };
         this.state.level.checkpointIndex = 0;
+      } else if (this.state.level.number !== levelNumber) {
+        this.state.level.checkpointIndex = 0;
       }
+      this.state.level.number = levelNumber;
+      const world = this.getWorld();
       this.state.mode = "playing";
       this.state.elapsed = 0;
       this.state.level.complete = false;
       this.state.level.gameOver = false;
       this.state.healthDamageTimer = 0;
       this.state.collectionEffect = null;
+      this.state.movingPlatforms = createMovingPlatforms(levelNumber);
       this.resetCollapseState();
-      this.state.player = createPlayer(CAVE_WORLD.checkpoints[this.state.level.checkpointIndex]);
+      const checkpoint = world.checkpoints[this.state.level.checkpointIndex] || world.start;
+      this.state.player = createPlayer(checkpoint);
+      this.state.player.health = health;
       this.clearInput();
+      this.sceneSector.textContent = `SECTOR ${String(levelNumber).padStart(2, "0")}`;
+      this.sceneArea.textContent = levelNumber === 2 ? "THE RIFT" : "THE ENTRANCE";
       this.completionScreen.hidden = true;
-      this.levelTwoScreen.hidden = true;
       this.startupScreen.hidden = true;
       this.gameScreen.hidden = false;
-      this.canvas.setAttribute("aria-label", "Cave Escape level with survival tools, falling rocks, platforms, checkpoints, and an exit door");
+      this.canvas.setAttribute(
+        "aria-label",
+        `${world.name} level with platforms, checkpoints, hazards, and an exit door`
+      );
       this.updateGamePanel();
       this.render();
       this.startLoop();
@@ -1841,25 +2179,30 @@
     }
 
     updateGamePanel() {
+      const world = this.getWorld();
       const paused = this.state.mode === "paused";
       const completed = this.state.level.complete;
       const gameOver = this.state.level.gameOver;
+      this.levelBadge.textContent = `LEVEL ${this.state.level.number} / SURVIVAL / ${world.difficulty}`;
       this.gameHeading.textContent = gameOver
         ? "GAME OVER"
-        : completed ? "Escape complete." : paused ? "Descent paused." : "CAVE ESCAPE";
+        : completed ? "Escape complete." : paused ? "Descent paused." : world.name;
       this.gameScreen.dataset.gameOver = String(gameOver);
-      this.restartButton.hidden = !gameOver && !completed;
-      this.restartButton.textContent = gameOver ? "RESTART LEVEL" : "PLAY AGAIN";
+      this.gameScreen.dataset.level = String(this.state.level.number);
+      this.restartButton.hidden = !gameOver;
+      this.restartButton.textContent = "RESTART LEVEL";
       this.updateInventoryHud();
       this.updateHealthHud();
       this.updateScoreHud();
       this.gameMessage.textContent = gameOver
         ? `Your run ended. Final score: ${this.state.score}. Restart to try again.`
         : completed
-          ? `You escaped the cave. Final score: ${this.state.score}.`
+          ? `You escaped ${world.name.toLowerCase()}. Final score: ${this.state.score}.`
           : paused
             ? "Take a breath. Resume when you are ready."
-            : "A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause. Watch for warning markers.";
+            : this.state.level.number === 2
+              ? "A/D or arrows move, W/Up/Space jump, Shift run, S/Down fall, E use the exit, P pause. Time your jumps across moving platforms."
+              : "A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause. Watch for warning markers.";
       this.pauseButton.textContent = paused ? "RESUME DESCENT" : "PAUSE DESCENT";
       this.pauseButton.disabled = completed || gameOver;
     }
@@ -1872,7 +2215,6 @@
       this.stopLoop();
       this.gameScreen.hidden = true;
       this.completionScreen.hidden = true;
-      this.levelTwoScreen.hidden = true;
       this.startupScreen.hidden = false;
       this.beginButton.focus();
       this.startLoop();
@@ -1893,6 +2235,11 @@
         } else {
           this.gameMessage.textContent = "The exit is locked. Collect all three tools first.";
         }
+        return;
+      }
+
+      if (this.state.level.number !== 1) {
+        this.gameMessage.textContent = "Reach the final exit and press E to escape.";
         return;
       }
 
