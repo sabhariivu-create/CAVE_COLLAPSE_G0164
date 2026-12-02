@@ -446,6 +446,15 @@ h1 span {
   list-style: none;
 }
 
+.tool-inventory[hidden] {
+  display: none;
+}
+
+.in-game-panel[data-level="2"] #tool-progress,
+.in-game-panel[data-level="2"] #survival-item-progress {
+  color: #71dae7;
+}
+
 .tool-slot {
   display: flex;
   align-items: center;
@@ -497,6 +506,16 @@ h1 span {
 
 .tool-slot[data-collected="true"] .tool-status {
   color: var(--accent);
+}
+
+.in-game-panel[data-level="2"] .tool-slot[data-collected="true"] {
+  border-color: rgba(99, 219, 226, 0.5);
+  background: rgba(43, 111, 135, 0.22);
+  color: #d5f3f5;
+}
+
+.in-game-panel[data-level="2"] .tool-slot[data-collected="true"] .tool-status {
+  color: #71dae7;
 }
 
 .status-hud {

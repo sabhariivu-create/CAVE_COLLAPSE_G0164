@@ -89,9 +89,16 @@
       { id: "western-lift", x: 0.29, y: 0.62, width: 0.09, height: 0.025, amplitudeX: 0.035, amplitudeY: 0.025, speed: 1.1, phase: 0 },
       { id: "eastern-lift", x: 0.62, y: 0.63, width: 0.09, height: 0.025, amplitudeX: 0.035, amplitudeY: 0.035, speed: 1.45, phase: 1.4 }
     ],
+    survivalItems: [
+      { id: "medkit", name: "Field Medkit", x: 0.21, y: 0.73, radiusX: 0.06, radiusY: 0.12, color: "#f2737a" },
+      { id: "air-filter", name: "Air Filter", x: 0.43, y: 0.54, radiusX: 0.06, radiusY: 0.12, color: "#6bcfe2" },
+      { id: "emergency-flare", name: "Emergency Flare", x: 0.62, y: 0.63, radiusX: 0.075, radiusY: 0.13, color: "#ff934d" },
+      { id: "crystal-cell", name: "Crystal Cell", x: 0.76, y: 0.51, radiusX: 0.06, radiusY: 0.12, color: "#bc94ff" },
+      { id: "signal-beacon", name: "Signal Beacon", x: 0.875, y: 0.7, radiusX: 0.06, radiusY: 0.12, color: "#a5f278" }
+    ],
     hazards: [
       [0.33, 0.88, 0.021], [0.57, 0.88, 0.022],
-      [0.71, 0.88, 0.024], [0.9, 0.88, 0.021]
+      [0.71, 0.88, 0.024], [0.86, 0.88, 0.021]
     ],
     collapseZones: [
       { x: 0.44, ceilingY: 0.12, impactY: 0.54, radiusX: 0.024, radiusY: 0.027, triggerRadius: 0.14, triggerHeight: 0.22, warningDuration: 0.78, fallSpeed: 1.8, cooldown: 4.2 },
@@ -102,6 +109,21 @@
 
   function worldFor(levelNumber) {
     return levelNumber === 2 ? FINAL_COLLAPSE_WORLD : CAVE_WORLD;
+  }
+
+  function requiredItemsForLevel(levelNumber) {
+    return levelNumber === 2 ? FINAL_COLLAPSE_WORLD.survivalItems : CAVE_WORLD.tools;
+  }
+
+  function createInventory() {
+    return CAVE_WORLD.tools.concat(FINAL_COLLAPSE_WORLD.survivalItems).reduce((inventory, item) => {
+      inventory[item.id] = false;
+      return inventory;
+    }, {});
+  }
+
+  function hasCollectedRequiredItems(state) {
+    return requiredItemsForLevel(state.level.number).every((item) => state.inventory[item.id]);
   }
 
   function platformsForState(state) {
@@ -268,8 +290,10 @@
       this.drawHazards(ctx, w, h, state);
       this.drawFinalCollapseCrystals(ctx, w, h, state.elapsed);
       this.drawLevelFeatures(ctx, w, h, state);
+      this.drawCollectibles(ctx, w, h, state);
       this.drawCollapseHazards(ctx, w, h, state);
       this.drawExplorer(ctx, w, h, state.player, state.elapsed);
+      this.drawCollectionEffect(ctx, w, h, state.collectionEffect);
       this.drawCollapseEffects(ctx, w, h, state);
       this.drawFinalCollapseFog(ctx, w, h, state.elapsed);
       this.drawMotes(ctx, state.elapsed);
@@ -909,7 +933,7 @@
       const doorWidth = w * 0.06;
       const doorHeight = h * 0.17;
       const doorTop = exitFloor - doorHeight;
-      const exitUnlocked = CAVE_WORLD.tools.every((tool) => state.inventory[tool.id]);
+      const exitUnlocked = hasCollectedRequiredItems(state);
       const doorGlow = ctx.createRadialGradient(exitX, doorTop + doorHeight * 0.6, 0, exitX, doorTop + doorHeight * 0.6, w * 0.12);
       doorGlow.addColorStop(0, state.level.complete || exitUnlocked
         ? finalCollapse ? "rgba(84, 212, 226, 0.32)" : "rgba(211, 243, 107, 0.3)"
@@ -959,6 +983,10 @@
     }
 
     drawCollectibles(ctx, w, h, state) {
+      if (state.level.number === 2) {
+        this.drawSurvivalItems(ctx, w, h, state);
+        return;
+      }
       if (state.level.number !== 1) return;
       CAVE_WORLD.tools.forEach((tool, index) => {
         if (state.inventory[tool.id]) return;
@@ -1054,6 +1082,143 @@
         ctx.font = `${Math.max(8, h * 0.012)}px Consolas, "Courier New", monospace`;
         ctx.textAlign = "center";
         ctx.fillText(tool.name.toUpperCase(), x, y - h * 0.055);
+      });
+    }
+
+    drawSurvivalItems(ctx, w, h, state) {
+      FINAL_COLLAPSE_WORLD.survivalItems.forEach((item, index) => {
+        if (state.inventory[item.id]) return;
+
+        const x = w * item.x;
+        const bob = Math.sin(state.elapsed * 3.2 + index * 1.3) * h * 0.006;
+        const y = h * item.y - bob;
+        const glowRadius = h * 0.06;
+        const pulse = 0.82 + Math.sin(state.elapsed * 2.4 + index) * 0.18;
+        const glow = ctx.createRadialGradient(x, y - h * 0.025, 0, x, y - h * 0.025, glowRadius);
+        glow.addColorStop(0, `${item.color}${Math.round(45 * pulse).toString(16).padStart(2, "0")}`);
+        glow.addColorStop(1, `${item.color}00`);
+        ctx.fillStyle = glow;
+        ctx.fillRect(x - glowRadius, y - glowRadius, glowRadius * 2, glowRadius * 2);
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(Math.min(1.2, h / 560), Math.min(1.2, h / 560));
+        ctx.fillStyle = "rgba(4, 8, 14, 0.72)";
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 11, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (item.id === "medkit") {
+          ctx.fillStyle = "#783844";
+          ctx.fillRect(-10, -14, 20, 17);
+          ctx.fillStyle = "#f2737a";
+          ctx.fillRect(-8, -15, 16, 14);
+          ctx.fillStyle = "#d94f62";
+          ctx.fillRect(-4, -19, 8, 5);
+          ctx.fillStyle = "#fff0df";
+          ctx.fillRect(-2, -12, 4, 10);
+          ctx.fillRect(-5, -9, 10, 4);
+          ctx.strokeStyle = "#ffd1c2";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(-8, -15, 16, 14);
+        } else if (item.id === "air-filter") {
+          ctx.fillStyle = "#326c7b";
+          ctx.fillRect(-9, -17, 18, 22);
+          ctx.fillStyle = "#72d8e6";
+          ctx.fillRect(-7, -15, 14, 17);
+          ctx.fillStyle = "#b5f5ee";
+          ctx.beginPath();
+          ctx.arc(0, -7, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#2d8192";
+          [-2, 0, 2].forEach((offset) => ctx.fillRect(offset - 0.6, -10, 1.2, 6));
+          ctx.fillStyle = "#283b4b";
+          ctx.fillRect(-11, -3, 4, 6);
+          ctx.fillRect(7, -3, 4, 6);
+          ctx.strokeStyle = "#d0fffa";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(-7, -15, 14, 17);
+        } else if (item.id === "emergency-flare") {
+          ctx.save();
+          ctx.rotate(-0.2);
+          ctx.lineCap = "round";
+          ctx.strokeStyle = "#63473b";
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(0, 4);
+          ctx.lineTo(1, -12);
+          ctx.stroke();
+          ctx.strokeStyle = "#ff754b";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(1, -5);
+          ctx.lineTo(1, -14);
+          ctx.stroke();
+          ctx.fillStyle = "#ffe6a0";
+          ctx.beginPath();
+          ctx.moveTo(1, -14);
+          ctx.quadraticCurveTo(-7, -23, 1, -29);
+          ctx.quadraticCurveTo(0, -22, 7, -20);
+          ctx.quadraticCurveTo(10, -14, 1, -14);
+          ctx.fill();
+          ctx.fillStyle = "#ff704c";
+          ctx.beginPath();
+          ctx.arc(1, -16, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (item.id === "crystal-cell") {
+          ctx.fillStyle = "#433d68";
+          ctx.fillRect(-9, -8, 18, 13);
+          ctx.fillStyle = "#c69bff";
+          ctx.beginPath();
+          ctx.moveTo(0, -24);
+          ctx.lineTo(8, -11);
+          ctx.lineTo(0, -5);
+          ctx.lineTo(-8, -11);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#f0d7ff";
+          ctx.beginPath();
+          ctx.moveTo(0, -21);
+          ctx.lineTo(1, -12);
+          ctx.lineTo(-4, -11);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "#d7baff";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(-9, -8, 18, 13);
+          ctx.fillStyle = "#75e2ed";
+          ctx.fillRect(-3, 1, 6, 2);
+        } else {
+          ctx.strokeStyle = "#7de6d1";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, -12);
+          ctx.lineTo(0, -23);
+          ctx.moveTo(-5, -20);
+          ctx.quadraticCurveTo(-10, -15, -5, -11);
+          ctx.moveTo(5, -20);
+          ctx.quadraticCurveTo(10, -15, 5, -11);
+          ctx.stroke();
+          ctx.fillStyle = "#365a61";
+          ctx.fillRect(-8, -12, 16, 16);
+          ctx.fillStyle = "#a5f278";
+          ctx.beginPath();
+          ctx.arc(0, -7, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#d9ffbd";
+          ctx.beginPath();
+          ctx.arc(0, -7, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#b0f6e8";
+          ctx.strokeRect(-8, -12, 16, 16);
+        }
+        ctx.restore();
+
+        ctx.fillStyle = "#d7f0ee";
+        ctx.font = `${Math.max(8, h * 0.011)}px Consolas, "Courier New", monospace`;
+        ctx.textAlign = "center";
+        ctx.fillText(item.name.toUpperCase(), x, y - h * 0.055);
       });
     }
 
@@ -1517,6 +1682,9 @@
       this.gameMessage = document.getElementById("game-message");
       this.levelObjective = document.getElementById("level-objective");
       this.toolProgress = document.getElementById("tool-progress");
+      this.survivalItemsSection = document.getElementById("survival-items-section");
+      this.survivalItemProgress = document.getElementById("survival-item-progress");
+      this.survivalInventory = document.getElementById("survival-inventory");
       this.scoreCount = document.getElementById("score-count");
       this.healthHud = document.getElementById("health-hud");
       this.healthMeter = document.getElementById("health-meter");
@@ -1533,7 +1701,7 @@
         player: createPlayer(),
         input: { keys: new Set(), jumpQueued: false },
         level: { number: 1, checkpointIndex: 0, complete: false, gameOver: false },
-        inventory: { torch: false, rope: false, pickaxe: false },
+        inventory: createInventory(),
         collectionEffect: null,
         movingPlatforms: createMovingPlatforms(1),
         collapseRocks: createCollapseRocks(1),
@@ -1980,9 +2148,12 @@
       }
 
       if (this.isAtExit(player)) {
-        const message = this.hasAllTools()
-          ? "Exit unlocked. Press E to leave the cave."
-          : "The exit is locked. Collect all three tools first.";
+        const levelTwo = this.state.level.number === 2;
+        const message = this.hasAllRequiredItems()
+          ? levelTwo ? "Final exit unlocked. Press E to escape." : "Exit unlocked. Press E to leave the cave."
+          : levelTwo
+            ? "Final exit sealed. Collect all five survival items first."
+            : "The exit is locked. Collect all three tools first.";
         if (this.gameMessage.textContent !== message) this.gameMessage.textContent = message;
       }
     }
@@ -1994,7 +2165,7 @@
         this.state.level.complete ||
         this.state.level.gameOver ||
         this.state.mode !== "playing" ||
-        !this.hasAllTools() ||
+        !this.hasAllRequiredItems() ||
         !this.isAtExit(player)
       ) {
         return;
@@ -2035,14 +2206,15 @@
       const score = String(this.state.score).padStart(6, "0");
       const checkpoints = this.state.level.checkpointIndex;
       const checkpointTotal = this.getWorld().checkpoints.length - 1;
+      const items = requiredItemsForLevel(this.state.level.number);
       this.completionScore.textContent = score;
       this.completionCheckpoints.textContent = `${checkpoints} / ${checkpointTotal}`;
 
       this.completionItems.textContent = "";
-      CAVE_WORLD.tools.forEach((tool) => {
+      items.forEach((itemData) => {
         const item = document.createElement("li");
-        const collected = this.state.inventory[tool.id];
-        item.textContent = `${tool.name} — ${collected ? "collected" : "not collected"}`;
+        const collected = this.state.inventory[itemData.id];
+        item.textContent = `${itemData.name} — ${collected ? "collected" : "not collected"}`;
         item.dataset.collected = String(collected);
         this.completionItems.appendChild(item);
       });
@@ -2063,26 +2235,41 @@
       const world = this.getWorld();
       const checkpointCount = this.state.level.checkpointIndex;
       const checkpointTotal = world.checkpoints.length - 1;
-      const toolsCollected = CAVE_WORLD.tools.filter((tool) => this.state.inventory[tool.id]).length;
+      const requiredItems = requiredItemsForLevel(this.state.level.number);
+      const itemsCollected = requiredItems.filter((item) => this.state.inventory[item.id]).length;
       this.levelObjective.textContent = this.state.level.complete
         ? this.state.level.number === 2
           ? "Final objective complete — the cave is behind you."
           : "Objective complete — you escaped the cave."
         : this.state.level.number === 2
-          ? `Survive the final collapse and reach the exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
-          : toolsCollected === CAVE_WORLD.tools.length
+          ? itemsCollected === requiredItems.length
+            ? `All five survival items secured. Reach the final exit and press E. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
+            : `Collect survival items (${itemsCollected}/${requiredItems.length}), then reach the final exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
+          : itemsCollected === requiredItems.length
             ? `Tools secured. Reach the exit and press E. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
-            : `Collect all tools (${toolsCollected}/${CAVE_WORLD.tools.length}), then reach the exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`;
+            : `Collect all tools (${itemsCollected}/${requiredItems.length}), then reach the exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`;
     }
 
     updateInventoryHud() {
-      const collectedCount = CAVE_WORLD.tools.filter((tool) => this.state.inventory[tool.id]).length;
-      this.toolProgress.textContent = `${collectedCount} / ${CAVE_WORLD.tools.length} TOOLS`;
-      CAVE_WORLD.tools.forEach((tool) => {
-        const collected = this.state.inventory[tool.id];
-        const slot = document.getElementById(`tool-slot-${tool.id}`);
+      const levelTwo = this.state.level.number === 2;
+      const toolsCollected = CAVE_WORLD.tools.filter((tool) => this.state.inventory[tool.id]).length;
+      const itemsCollected = FINAL_COLLAPSE_WORLD.survivalItems.filter((item) => this.state.inventory[item.id]).length;
+      this.toolProgress.textContent = `${toolsCollected} / ${CAVE_WORLD.tools.length} TOOLS`;
+      this.survivalItemProgress.textContent = `${itemsCollected} / ${FINAL_COLLAPSE_WORLD.survivalItems.length} ITEMS`;
+      this.survivalItemsSection.hidden = !levelTwo;
+      this.survivalInventory.hidden = !levelTwo;
+      CAVE_WORLD.tools.forEach((item) => {
+        const collected = this.state.inventory[item.id];
+        const slot = document.getElementById(`tool-slot-${item.id}`);
         slot.dataset.collected = String(collected);
-        slot.setAttribute("aria-label", `${tool.name} ${collected ? "collected" : "not collected"}`);
+        slot.setAttribute("aria-label", `${item.name} ${collected ? "collected" : "not collected"}`);
+        slot.querySelector(".tool-status").textContent = collected ? "COLLECTED" : "NEEDED";
+      });
+      FINAL_COLLAPSE_WORLD.survivalItems.forEach((item) => {
+        const collected = this.state.inventory[item.id];
+        const slot = document.getElementById(`tool-slot-${item.id}`);
+        slot.dataset.collected = String(collected);
+        slot.setAttribute("aria-label", `${item.name} ${collected ? "collected" : "not collected"}`);
         slot.querySelector(".tool-status").textContent = collected ? "COLLECTED" : "NEEDED";
       });
       this.updateLevelObjective();
@@ -2127,7 +2314,7 @@
     startLevel(levelNumber = 1, resetProgress = false, health = MAX_HEALTH) {
       if (resetProgress) {
         this.state.score = 0;
-        this.state.inventory = { torch: false, rope: false, pickaxe: false };
+        this.state.inventory = createInventory();
         this.state.level.checkpointIndex = 0;
       } else if (this.state.level.number !== levelNumber) {
         this.state.level.checkpointIndex = 0;
@@ -2201,7 +2388,7 @@
           : paused
             ? "Take a breath. Resume when you are ready."
             : this.state.level.number === 2
-              ? "A/D or arrows move, W/Up/Space jump, Shift run, S/Down fall, E use the exit, P pause. Time your jumps across moving platforms."
+              ? "A/D or arrows move, W/Up/Space jump, Shift run, S/Down fall, E collect items / use the exit, P pause. Time your jumps across moving platforms."
               : "A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause. Watch for warning markers.";
       this.pauseButton.textContent = paused ? "RESUME DESCENT" : "PAUSE DESCENT";
       this.pauseButton.disabled = completed || gameOver;
@@ -2230,16 +2417,31 @@
     interact() {
       const player = this.state.player;
       if (this.isAtExit(player)) {
-        if (this.hasAllTools()) {
+        if (this.hasAllRequiredItems()) {
           this.completeLevel();
         } else {
-          this.gameMessage.textContent = "The exit is locked. Collect all three tools first.";
+          this.gameMessage.textContent = this.state.level.number === 2
+            ? "Final exit sealed. Collect all five survival items first."
+            : "The exit is locked. Collect all three tools first.";
         }
         return;
       }
 
-      if (this.state.level.number !== 1) {
-        this.gameMessage.textContent = "Reach the final exit and press E to escape.";
+      if (this.state.level.number === 2) {
+        const centerY = player.y - FINAL_COLLAPSE_WORLD.playerHeight / 2;
+        const item = FINAL_COLLAPSE_WORLD.survivalItems.find((survivalItem) =>
+          Math.abs(player.x - survivalItem.x) <= survivalItem.radiusX &&
+          Math.abs(centerY - survivalItem.y) <= survivalItem.radiusY
+        );
+        if (item) {
+          if (this.state.inventory[item.id]) {
+            this.gameMessage.textContent = `${item.name} is already in your pack.`;
+            return;
+          }
+          this.collectSurvivalItem(item);
+          return;
+        }
+        this.gameMessage.textContent = "No survival item is within reach.";
         return;
       }
 
@@ -2270,21 +2472,33 @@
       return CAVE_WORLD.tools.every((tool) => this.state.inventory[tool.id]);
     }
 
+    hasAllRequiredItems() {
+      return hasCollectedRequiredItems(this.state);
+    }
+
     collectTool(tool) {
-      if (this.state.inventory[tool.id]) return;
-      this.state.inventory[tool.id] = true;
+      this.collectItem(tool, CAVE_WORLD.tools, "tools");
+    }
+
+    collectSurvivalItem(item) {
+      this.collectItem(item, FINAL_COLLAPSE_WORLD.survivalItems, "survival items");
+    }
+
+    collectItem(item, requiredItems, itemLabel) {
+      if (this.state.inventory[item.id]) return;
+      this.state.inventory[item.id] = true;
       this.state.score += TOOL_SCORE;
       this.state.collectionEffect = {
-        name: tool.name,
-        x: tool.x,
-        y: tool.y,
-        color: tool.color,
+        name: item.name,
+        x: item.x,
+        y: item.y,
+        color: item.color,
         elapsed: 0
       };
       this.updateInventoryHud();
       this.updateScoreHud();
-      const collectedCount = CAVE_WORLD.tools.filter((item) => this.state.inventory[item.id]).length;
-      this.gameMessage.textContent = `${tool.name} collected. +${TOOL_SCORE} points. ${collectedCount}/${CAVE_WORLD.tools.length} tools secured.`;
+      const collectedCount = requiredItems.filter((requiredItem) => this.state.inventory[requiredItem.id]).length;
+      this.gameMessage.textContent = `${item.name} collected. +${TOOL_SCORE} points. ${collectedCount}/${requiredItems.length} ${itemLabel} secured.`;
       this.playCollectionSound();
     }
 

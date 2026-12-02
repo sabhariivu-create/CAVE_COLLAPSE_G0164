@@ -50,12 +50,12 @@
           <span class="eyebrow"><span class="eyebrow-line"></span> <span id="level-badge">LEVEL 1 / SURVIVAL / EASY</span></span>
           <h2 id="game-heading">CAVE ESCAPE</h2>
           <p class="level-objective" id="level-objective">Collect all three tools, reach the exit, and press E. Checkpoints: 0/2.</p>
-          <div class="inventory-section">
+          <div class="inventory-section" id="field-kit-section">
             <div class="inventory-heading">
               <span>FIELD KIT</span>
               <span id="tool-progress" aria-live="polite">0 / 3 TOOLS</span>
             </div>
-            <ul class="tool-inventory" aria-label="Survival tool inventory">
+            <ul class="tool-inventory" id="tool-inventory" aria-label="Survival tool inventory">
               <li class="tool-slot" id="tool-slot-torch" data-collected="false" aria-label="Torch not collected">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M11 12 8 22" fill="none" stroke="#b48b55" stroke-linecap="round" stroke-width="3"/>
@@ -76,6 +76,53 @@
                   <path d="M4 8c5-5 11-5 17-1l-2 3c-4-3-8-3-12 1L4 8Z" fill="#b9d1c8" stroke="#dbe5d8" stroke-linejoin="round" stroke-width="1"/>
                 </svg>
                 <span class="tool-details"><span class="tool-name">Pickaxe</span><span class="tool-status">NEEDED</span></span>
+              </li>
+            </ul>
+          </div>
+          <div class="inventory-section" id="survival-items-section" hidden>
+            <div class="inventory-heading">
+              <span>SURVIVAL ITEMS</span>
+              <span id="survival-item-progress" aria-live="polite">0 / 5 ITEMS</span>
+            </div>
+            <ul class="tool-inventory" id="survival-inventory" aria-label="Level 2 survival item inventory" hidden>
+              <li class="tool-slot" id="tool-slot-medkit" data-collected="false" aria-label="Field Medkit not collected">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 7V4h8v3M5 8h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z" fill="none" stroke="#f2737a" stroke-linejoin="round" stroke-width="2"/>
+                  <path d="M11 10h2v3h3v2h-3v3h-2v-3H8v-2h3z" fill="#fff0df"/>
+                </svg>
+                <span class="tool-details"><span class="tool-name">Field Medkit</span><span class="tool-status">NEEDED</span></span>
+              </li>
+              <li class="tool-slot" id="tool-slot-air-filter" data-collected="false" aria-label="Air Filter not collected">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="6" y="3" width="12" height="18" rx="3" fill="none" stroke="#6bcfe2" stroke-width="2"/>
+                  <circle cx="12" cy="11" r="4" fill="none" stroke="#d0fffa" stroke-width="2"/>
+                  <path d="M12 8v6m-2-3h4M4 8h2m12 0h2" stroke="#6bcfe2" stroke-linecap="round" stroke-width="1.5"/>
+                </svg>
+                <span class="tool-details"><span class="tool-name">Air Filter</span><span class="tool-status">NEEDED</span></span>
+              </li>
+              <li class="tool-slot" id="tool-slot-emergency-flare" data-collected="false" aria-label="Emergency Flare not collected">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3c-3 4-5 6-2 9-1 0-3-1-3-3-4 5-2 11 5 11s9-7 4-11c0 3-2 4-3 4 2-4 1-7-1-10Z" fill="#ff754b" stroke="#ffb05f" stroke-linejoin="round"/>
+                  <path d="M12 11c-2 3-1 4 0 5 2-1 2-3 0-5Z" fill="#fff0a8"/>
+                  <path d="M11 18v4h2v-4" stroke="#63473b" stroke-width="2"/>
+                </svg>
+                <span class="tool-details"><span class="tool-name">Emergency Flare</span><span class="tool-status">NEEDED</span></span>
+              </li>
+              <li class="tool-slot" id="tool-slot-crystal-cell" data-collected="false" aria-label="Crystal Cell not collected">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 2 19 10l-7 10-7-10 7-8Z" fill="#bc94ff" stroke="#ead5ff" stroke-linejoin="round" stroke-width="1.5"/>
+                  <path d="m12 2 1 9-8-1m7 0 7 0-7 10" fill="none" stroke="#f4eaff" stroke-width="1"/>
+                  <path d="M7 21h10" stroke="#75e2ed" stroke-linecap="round" stroke-width="2"/>
+                </svg>
+                <span class="tool-details"><span class="tool-name">Crystal Cell</span><span class="tool-status">NEEDED</span></span>
+              </li>
+              <li class="tool-slot" id="tool-slot-signal-beacon" data-collected="false" aria-label="Signal Beacon not collected">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="6" y="11" width="12" height="10" rx="2" fill="none" stroke="#a5f278" stroke-width="2"/>
+                  <circle cx="12" cy="15" r="2" fill="#d9ffbd"/>
+                  <path d="M12 11V5m-4 3a6 6 0 0 1 0 8m8-8a6 6 0 0 0 0 8M5 6a10 10 0 0 1 0 12m14-12a10 10 0 0 0 0 12" fill="none" stroke="#7de6d1" stroke-linecap="round" stroke-width="1.3"/>
+                </svg>
+                <span class="tool-details"><span class="tool-name">Signal Beacon</span><span class="tool-status">NEEDED</span></span>
               </li>
             </ul>
           </div>
