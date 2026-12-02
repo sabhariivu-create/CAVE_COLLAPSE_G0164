@@ -1,9 +1,9 @@
 # CAVE COLLAPSE
 
 **Game ID:** G0164  
-**Phase:** 02 — Game Engine and Canvas
+**Phase:** 03 — Cave Environment Design
 
-CAVE COLLAPSE is a 2D HTML5 survival game project built with HTML5 Canvas, CSS3, and vanilla JavaScript. The responsive game shell includes an animated cave-entrance scene and a lightweight canvas engine without external game-engine dependencies.
+CAVE COLLAPSE is a 2D HTML5 survival game project built with HTML5 Canvas, CSS3, and vanilla JavaScript. Its responsive, original canvas environment features layered rock formations, glowing crystals and torches, drifting fog, and floating dust without external assets or game-engine dependencies.
 
 ## Project files
 
