@@ -89,6 +89,14 @@
       { id: "western-lift", x: 0.29, y: 0.62, width: 0.09, height: 0.025, amplitudeX: 0.035, amplitudeY: 0.025, speed: 1.1, phase: 0 },
       { id: "eastern-lift", x: 0.62, y: 0.63, width: 0.09, height: 0.025, amplitudeX: 0.035, amplitudeY: 0.035, speed: 1.45, phase: 1.4 }
     ],
+    collapsingPlatforms: [
+      { id: "fracture-ledge", platformIndex: 1, warningDuration: 1.05, fallSpeed: 2.7, recovery: 2.2 },
+      { id: "shatter-shelf", platformIndex: 2, warningDuration: 1.05, fallSpeed: 2.9, recovery: 2.2 }
+    ],
+    movingObstacles: [
+      { id: "west-roller", minX: 0.19, maxX: 0.28, y: 0.85, radiusX: 0.018, radiusY: 0.027, speed: 0.22, warningDuration: 0.85, initialDelay: 0 },
+      { id: "rift-roller", minX: 0.6, maxX: 0.64, y: 0.85, radiusX: 0.018, radiusY: 0.027, speed: 0.16, warningDuration: 0.85, initialDelay: 0.45 }
+    ],
     survivalItems: [
       { id: "medkit", name: "Field Medkit", x: 0.21, y: 0.73, radiusX: 0.06, radiusY: 0.12, color: "#f2737a" },
       { id: "air-filter", name: "Air Filter", x: 0.43, y: 0.54, radiusX: 0.06, radiusY: 0.12, color: "#6bcfe2" },
@@ -101,9 +109,9 @@
       [0.71, 0.88, 0.024], [0.86, 0.88, 0.021]
     ],
     collapseZones: [
-      { x: 0.44, ceilingY: 0.12, impactY: 0.54, radiusX: 0.024, radiusY: 0.027, triggerRadius: 0.14, triggerHeight: 0.22, warningDuration: 0.78, fallSpeed: 1.8, cooldown: 4.2 },
-      { x: 0.68, ceilingY: 0.08, impactY: 0.51, radiusX: 0.023, radiusY: 0.026, triggerRadius: 0.14, triggerHeight: 0.23, warningDuration: 0.7, fallSpeed: 2, cooldown: 3.8 },
-      { x: 0.84, ceilingY: 0.1, impactY: 0.7, radiusX: 0.025, radiusY: 0.028, triggerRadius: 0.12, triggerHeight: 0.18, warningDuration: 0.62, fallSpeed: 2.2, cooldown: 3.5 }
+      { x: 0.44, ceilingY: 0.12, impactY: 0.54, radiusX: 0.024, radiusY: 0.027, triggerRadius: 0.14, triggerHeight: 0.22, warningDuration: 0.9, fallSpeed: 2.2, cooldown: 2.5 },
+      { x: 0.68, ceilingY: 0.08, impactY: 0.51, radiusX: 0.023, radiusY: 0.026, triggerRadius: 0.14, triggerHeight: 0.23, warningDuration: 0.85, fallSpeed: 2.4, cooldown: 2.2 },
+      { x: 0.84, ceilingY: 0.1, impactY: 0.7, radiusX: 0.025, radiusY: 0.028, triggerRadius: 0.12, triggerHeight: 0.18, warningDuration: 0.8, fallSpeed: 2.6, cooldown: 2 }
     ]
   };
 
@@ -128,11 +136,18 @@
 
   function platformsForState(state) {
     const world = worldFor(state.level.number);
-    const fixedPlatforms = world.platforms.map((platform, index) => [
-      platform[0], platform[1], platform[2], platform[3], `fixed-${index}`, false
-    ]);
+    const fixedPlatforms = world.platforms.map((platform, index) => {
+      const collapse = state.collapsingPlatforms.find((item) => item.platformIndex === index);
+      if (collapse && ["falling", "collapsed", "reforming"].includes(collapse.phase)) return null;
+      return [
+        platform[0], platform[1], platform[2], platform[3],
+        collapse ? `collapsing-${collapse.id}` : `fixed-${index}`,
+        false,
+        collapse || null
+      ];
+    }).filter(Boolean);
     const movingPlatforms = state.movingPlatforms.map((platform) => [
-      platform.x, platform.y, platform.width, platform.height, `moving-${platform.id}`, true
+      platform.x, platform.y, platform.width, platform.height, `moving-${platform.id}`, true, null
     ]);
     return fixedPlatforms.concat(movingPlatforms);
   }
@@ -154,6 +169,27 @@
       baseY: platform.y,
       previousX: platform.x,
       previousY: platform.y
+    }));
+  }
+
+  function createCollapsingPlatforms(levelNumber = 1) {
+    return (worldFor(levelNumber).collapsingPlatforms || []).map((platform) => ({
+      ...platform,
+      phase: "stable",
+      timer: 0,
+      fallOffset: 0,
+      fallVelocity: 0
+    }));
+  }
+
+  function createMovingObstacles(levelNumber = 1) {
+    return (worldFor(levelNumber).movingObstacles || []).map((obstacle) => ({
+      ...obstacle,
+      x: obstacle.minX,
+      direction: 1,
+      phase: "warning",
+      timer: obstacle.warningDuration + (obstacle.initialDelay || 0),
+      roll: 0
     }));
   }
 
@@ -251,11 +287,17 @@
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
 
-      const shakeOffset = state.collapseShake > 0
-        ? Math.sin((0.28 - state.collapseShake) * 95) * state.collapseShake * 18
+      const maxShake = state.level.number === 2 ? 0.55 : 0.28;
+      const shakeEnabled = !(state.level.number === 2 && state.reducedMotion);
+      const shakeOffset = shakeEnabled && state.collapseShake > 0
+        ? Math.sin((maxShake - state.collapseShake) * 95) * state.collapseShake *
+          (state.level.number === 2 ? 30 : 18)
+        : 0;
+      const shakeOffsetY = shakeEnabled && state.level.number === 2 && state.collapseShake > 0
+        ? Math.cos((maxShake - state.collapseShake) * 118) * state.collapseShake * 12
         : 0;
       ctx.save();
-      ctx.translate(shakeOffset, 0);
+      ctx.translate(shakeOffset, shakeOffsetY);
       if (state.level.number === 2) {
         this.drawFinalCollapseScene(ctx, w, h, state);
         ctx.restore();
@@ -287,7 +329,9 @@
       this.drawFinalCollapseBackground(ctx, w, h, state.elapsed);
       this.drawPlatforms(ctx, w, h, state);
       this.drawFloor(ctx, w, h, state);
+      this.drawCollapsingPlatforms(ctx, w, h, state);
       this.drawHazards(ctx, w, h, state);
+      this.drawMovingObstacles(ctx, w, h, state);
       this.drawFinalCollapseCrystals(ctx, w, h, state.elapsed);
       this.drawLevelFeatures(ctx, w, h, state);
       this.drawCollectibles(ctx, w, h, state);
@@ -663,6 +707,131 @@
           ctx.stroke();
           ctx.restore();
         }
+      });
+    }
+
+    drawCollapsingPlatforms(ctx, w, h, state) {
+      const world = worldFor(state.level.number);
+      state.collapsingPlatforms.forEach((platformState) => {
+        const platform = world.platforms[platformState.platformIndex];
+        if (!platform || platformState.phase === "stable" || platformState.phase === "collapsed") return;
+
+        const left = w * platform[0];
+        const top = h * (platform[1] + platformState.fallOffset);
+        const span = w * platform[2];
+        const depth = h * platform[3];
+        const pulse = 0.5 + Math.sin(state.elapsed * 16) * 0.5;
+
+        ctx.save();
+        if (platformState.phase === "warning") {
+          ctx.globalAlpha = 0.65 + pulse * 0.35;
+          ctx.shadowColor = "#ff8067";
+          ctx.shadowBlur = Math.max(5, h * 0.018);
+          ctx.strokeStyle = "#ff9b72";
+          ctx.lineWidth = Math.max(1.5, h * 0.0025);
+          ctx.beginPath();
+          ctx.moveTo(left + span * 0.18, top + depth * 0.08);
+          ctx.lineTo(left + span * 0.44, top + depth * 0.76);
+          ctx.lineTo(left + span * 0.56, top + depth * 0.45);
+          ctx.lineTo(left + span * 0.8, top + depth * 0.82);
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#ffd19a";
+          ctx.font = `bold ${Math.max(11, h * 0.022)}px Consolas, "Courier New", monospace`;
+          ctx.textAlign = "center";
+          ctx.fillText("!", left + span * 0.5, top - h * 0.01);
+        } else {
+          ctx.globalAlpha = platformState.phase === "reforming"
+            ? 0.3 + pulse * 0.25
+            : Math.max(0.2, 1 - platformState.fallOffset * 3);
+          ctx.fillStyle = "#495665";
+          ctx.beginPath();
+          ctx.moveTo(left, top + depth * 0.28);
+          ctx.lineTo(left + span * 0.18, top);
+          ctx.lineTo(left + span * 0.76, top + depth * 0.08);
+          ctx.lineTo(left + span, top + depth * 0.32);
+          ctx.lineTo(left + span * 0.91, top + depth * 0.72);
+          ctx.lineTo(left + span * 0.13, top + depth);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "#9c786f";
+          ctx.lineWidth = Math.max(1, h * 0.0018);
+          ctx.stroke();
+          if (platformState.phase === "reforming") {
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = "rgba(120, 226, 230, 0.78)";
+            ctx.strokeRect(left, top, span, depth);
+          }
+        }
+        ctx.restore();
+      });
+    }
+
+    drawMovingObstacles(ctx, w, h, state) {
+      state.movingObstacles.forEach((obstacle) => {
+        const startX = w * obstacle.minX;
+        const endX = w * obstacle.maxX;
+        const x = w * obstacle.x;
+        const y = h * obstacle.y;
+        const radiusX = w * obstacle.radiusX;
+        const radiusY = h * obstacle.radiusY;
+        const pulse = 0.5 + Math.sin(state.elapsed * 14) * 0.5;
+
+        ctx.save();
+        ctx.strokeStyle = obstacle.phase === "warning"
+          ? `rgba(255, 139, 102, ${0.38 + pulse * 0.5})`
+          : "rgba(112, 213, 219, 0.24)";
+        ctx.lineWidth = Math.max(1, h * 0.002);
+        ctx.setLineDash(obstacle.phase === "warning" ? [5, 6] : [2, 8]);
+        ctx.beginPath();
+        ctx.moveTo(startX, y + radiusY * 1.2);
+        ctx.lineTo(endX, y + radiusY * 1.2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (obstacle.phase === "warning") {
+          ctx.fillStyle = "#ffb18b";
+          ctx.beginPath();
+          ctx.moveTo(x, y - radiusY * 2.4);
+          ctx.lineTo(x - radiusX * 0.58, y - radiusY * 1.2);
+          ctx.lineTo(x + radiusX * 0.58, y - radiusY * 1.2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.font = `${Math.max(8, h * 0.011)}px Consolas, "Courier New", monospace`;
+          ctx.textAlign = "center";
+          ctx.fillText("ROLLING ROCK", x, y - radiusY * 2.8);
+        } else {
+          const stone = ctx.createRadialGradient(
+            x - radiusX * 0.35, y - radiusY * 0.38, 1,
+            x, y, radiusX * 1.25
+          );
+          stone.addColorStop(0, "#b0a896");
+          stone.addColorStop(0.42, "#697382");
+          stone.addColorStop(1, "#252d3a");
+          ctx.translate(x, y);
+          ctx.rotate(obstacle.roll);
+          ctx.fillStyle = stone;
+          ctx.strokeStyle = "#bac1c4";
+          ctx.lineWidth = Math.max(1, h * 0.0016);
+          ctx.beginPath();
+          ctx.moveTo(-radiusX, -radiusY * 0.2);
+          ctx.lineTo(-radiusX * 0.58, -radiusY);
+          ctx.lineTo(radiusX * 0.48, -radiusY * 0.84);
+          ctx.lineTo(radiusX, radiusY * 0.08);
+          ctx.lineTo(radiusX * 0.53, radiusY * 0.82);
+          ctx.lineTo(-radiusX * 0.62, radiusY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(28, 35, 44, 0.82)";
+          ctx.beginPath();
+          ctx.moveTo(-radiusX * 0.42, -radiusY * 0.58);
+          ctx.lineTo(radiusX * 0.28, radiusY * 0.46);
+          ctx.moveTo(radiusX * 0.52, -radiusY * 0.54);
+          ctx.lineTo(-radiusX * 0.38, radiusY * 0.5);
+          ctx.stroke();
+        }
+        ctx.restore();
       });
     }
 
@@ -1338,11 +1507,12 @@
 
     drawCollapseEffects(ctx, w, h, state) {
       state.collapseImpacts.forEach((impact) => {
-        const progress = Math.min(1, impact.elapsed / 0.42);
+        const progress = Math.min(1, impact.elapsed / (impact.duration || 0.42));
+        const intensity = impact.intensity || 1;
         const x = w * impact.x;
         const y = h * impact.y;
-        const radiusX = w * (0.012 + progress * 0.035);
-        const radiusY = h * (0.006 + progress * 0.012);
+        const radiusX = w * (0.012 + progress * 0.035) * intensity;
+        const radiusY = h * (0.006 + progress * 0.012) * intensity;
         ctx.save();
         ctx.globalAlpha = (1 - progress) * 0.42;
         ctx.fillStyle = "#c6b99b";
@@ -1697,6 +1867,7 @@
         mode: "title",
         elapsed: 0,
         score: 0,
+        reducedMotion: this.reducedMotion,
         healthDamageTimer: 0,
         player: createPlayer(),
         input: { keys: new Set(), jumpQueued: false },
@@ -1704,6 +1875,8 @@
         inventory: createInventory(),
         collectionEffect: null,
         movingPlatforms: createMovingPlatforms(1),
+        collapsingPlatforms: createCollapsingPlatforms(1),
+        movingObstacles: createMovingObstacles(1),
         collapseRocks: createCollapseRocks(1),
         collapseImpacts: [],
         debrisParticles: [],
@@ -1792,6 +1965,8 @@
       const player = this.state.player;
       const world = this.getWorld();
       this.updateMovingPlatforms(player);
+      this.updateCollapsingPlatforms(player, delta);
+      this.updateMovingObstacles(delta);
       const platforms = this.getPlatforms();
       const keys = this.state.input.keys;
       player.damageTimer = Math.max(0, player.damageTimer - delta);
@@ -1890,6 +2065,7 @@
         );
         if (hazard) this.damagePlayer(player, hazard[0]);
       }
+      if (player.invulnerability === 0) this.checkMovingObstacleCollisions(player);
       if (this.state.level.gameOver) return;
 
       player.moving = Math.abs(player.vx) > 0.035;
@@ -1935,6 +2111,131 @@
         if (player.grounded && player.platformId === `moving-${platform.id}`) {
           player.x += platform.x - platform.previousX;
           player.y += platform.y - platform.previousY;
+        }
+      });
+    }
+
+    updateCollapsingPlatforms(player, delta) {
+      const world = this.getWorld();
+      this.state.collapsingPlatforms.forEach((platformState) => {
+        const platform = world.platforms[platformState.platformIndex];
+        if (!platform) return;
+
+        if (
+          platformState.phase === "stable" &&
+          player.grounded &&
+          player.platformId === `collapsing-${platformState.id}`
+        ) {
+          platformState.phase = "warning";
+          platformState.timer = platformState.warningDuration;
+          this.gameMessage.textContent = "Unstable ledge! Jump clear before it collapses.";
+          return;
+        }
+
+        if (platformState.phase === "warning") {
+          platformState.timer = Math.max(0, platformState.timer - delta);
+          if (platformState.timer === 0) {
+            platformState.phase = "falling";
+            platformState.fallVelocity = 0;
+          }
+          return;
+        }
+
+        if (platformState.phase === "falling") {
+          platformState.fallVelocity += 2.8 * delta;
+          platformState.fallOffset += platformState.fallVelocity * delta;
+          if (platformState.fallOffset >= 0.18) {
+            platformState.phase = "collapsed";
+            platformState.timer = platformState.recovery;
+            const impactY = platform[1] + platformState.fallOffset + platform[3];
+            this.state.collapseImpacts.push({
+              x: platform[0] + platform[2] * 0.5,
+              y: impactY,
+              elapsed: 0,
+              duration: 0.5,
+              intensity: 1.35
+            });
+            this.spawnCollapseDebris({
+              x: platform[0] + platform[2] * 0.5,
+              impactY,
+              radiusY: platform[3]
+            }, 1.25);
+            this.state.collapseShake = Math.max(this.state.collapseShake, 0.4);
+          }
+          return;
+        }
+
+        if (platformState.phase === "collapsed") {
+          platformState.timer = Math.max(0, platformState.timer - delta);
+          if (platformState.timer === 0) {
+            platformState.phase = "reforming";
+            platformState.timer = 0.75;
+          }
+          return;
+        }
+
+        if (platformState.phase === "reforming") {
+          platformState.timer = Math.max(0, platformState.timer - delta);
+          if (platformState.timer === 0) {
+            platformState.phase = "stable";
+            platformState.fallOffset = 0;
+            platformState.fallVelocity = 0;
+          }
+        }
+      });
+    }
+
+    updateMovingObstacles(delta) {
+      this.state.movingObstacles.forEach((obstacle) => {
+        if (obstacle.phase === "warning") {
+          obstacle.timer = Math.max(0, obstacle.timer - delta);
+          if (obstacle.timer === 0) obstacle.phase = "moving";
+          return;
+        }
+
+        const previousX = obstacle.x;
+        obstacle.x += obstacle.speed * obstacle.direction * delta;
+        obstacle.roll += (obstacle.x - previousX) / obstacle.radiusX;
+        const reachedEnd = obstacle.direction > 0
+          ? obstacle.x >= obstacle.maxX
+          : obstacle.x <= obstacle.minX;
+        if (reachedEnd) {
+          obstacle.x = obstacle.direction > 0 ? obstacle.maxX : obstacle.minX;
+          obstacle.direction *= -1;
+          obstacle.phase = "warning";
+          obstacle.timer = obstacle.warningDuration;
+        }
+      });
+    }
+
+    checkMovingObstacleCollisions(player) {
+      const world = this.getWorld();
+      this.state.movingObstacles.forEach((obstacle) => {
+        if (obstacle.phase !== "moving" || player.invulnerability > 0) return;
+        const overlapsX =
+          player.x + world.playerHalfWidth > obstacle.x - obstacle.radiusX &&
+          player.x - world.playerHalfWidth < obstacle.x + obstacle.radiusX;
+        const overlapsY =
+          player.y > obstacle.y - obstacle.radiusY &&
+          player.y - world.playerHeight < obstacle.y + obstacle.radiusY;
+        if (!overlapsX || !overlapsY) return;
+
+        const healthBeforeHit = player.health;
+        this.damagePlayer(player, obstacle.x, "A rolling boulder");
+        if (player.health !== healthBeforeHit) {
+          this.state.collapseImpacts.push({
+            x: obstacle.x,
+            y: obstacle.y,
+            elapsed: 0,
+            duration: 0.45,
+            intensity: 0.85
+          });
+          this.spawnCollapseDebris({
+            x: obstacle.x,
+            impactY: obstacle.y,
+            radiusY: obstacle.radiusY
+          }, 0.85);
+          this.state.collapseShake = Math.max(this.state.collapseShake, 0.32);
         }
       });
     }
@@ -2008,7 +2309,9 @@
       state.collapseImpacts.forEach((impact) => {
         impact.elapsed += delta;
       });
-      state.collapseImpacts = state.collapseImpacts.filter((impact) => impact.elapsed < 0.42);
+      state.collapseImpacts = state.collapseImpacts.filter((impact) =>
+        impact.elapsed < (impact.duration || 0.42)
+      );
 
       state.debrisParticles.forEach((particle) => {
         particle.life -= delta;
@@ -2018,19 +2321,26 @@
       });
       state.debrisParticles = state.debrisParticles.filter((particle) => particle.life > 0);
 
-      let activeCollapse = state.collapseRocks.some((rock) => rock.phase !== "idle");
+      let activeCollapseCount = state.collapseRocks.filter((rock) => rock.phase !== "idle").length;
+      const maxActiveCollapses = state.level.number === 2 ? 2 : 1;
       state.collapseRocks.forEach((rock) => {
         const zone = rock.zone;
         if (rock.phase === "idle") {
           rock.cooldown = Math.max(0, rock.cooldown - delta);
+          const nearbyActiveCollapse = state.collapseRocks.some((activeRock) =>
+            activeRock !== rock &&
+            activeRock.phase !== "idle" &&
+            Math.abs(activeRock.zone.x - zone.x) <= zone.triggerRadius + activeRock.zone.radiusX * 2
+          );
           if (
-            !activeCollapse &&
+            activeCollapseCount < maxActiveCollapses &&
+            !nearbyActiveCollapse &&
             state.collapseRecovery === 0 &&
             rock.cooldown === 0 &&
             Math.abs(player.x - zone.x) <= zone.triggerRadius &&
             Math.abs(player.y - zone.impactY) <= zone.triggerHeight
           ) {
-            activeCollapse = true;
+            activeCollapseCount += 1;
             rock.phase = "warning";
             rock.timer = zone.warningDuration;
             this.gameMessage.textContent = "Ceiling warning! Move clear of the glowing rockfall marker.";
@@ -2058,9 +2368,15 @@
           if (rock.y + zone.radiusY * 2 >= zone.impactY) {
             rock.phase = "impact";
             rock.timer = 0.42;
-            state.collapseRecovery = 1;
-            state.collapseShake = 0.28;
-            state.collapseImpacts.push({ x: zone.x, y: zone.impactY, elapsed: 0 });
+            state.collapseRecovery = state.level.number === 2 ? 0.45 : 1;
+            state.collapseShake = state.level.number === 2 ? 0.55 : 0.28;
+            state.collapseImpacts.push({
+              x: zone.x,
+              y: zone.impactY,
+              elapsed: 0,
+              duration: state.level.number === 2 ? 0.55 : 0.42,
+              intensity: state.level.number === 2 ? 1.35 : 1
+            });
             this.spawnCollapseDebris(zone);
           }
           return;
@@ -2093,30 +2409,37 @@
         player.y > rockTop;
     }
 
-    spawnCollapseDebris(zone) {
-      const colors = ["#c4b89d", "#8d8776", "#6c7265", "#e0d0ae"];
-      for (let index = 0; index < 14; index += 1) {
+    spawnCollapseDebris(zone, intensity = 1) {
+      const levelTwo = this.state.level.number === 2;
+      const colors = levelTwo
+        ? ["#bdc1bb", "#788493", "#4b5a68", "#d0bfa5", "#70c7ce"]
+        : ["#c4b89d", "#8d8776", "#6c7265", "#e0d0ae"];
+      const particleCount = levelTwo ? 24 : 14;
+      for (let index = 0; index < particleCount; index += 1) {
         const dust = index % 3 === 0;
-        const life = dust ? 0.5 : 0.68;
+        const life = (dust ? 0.5 : 0.68) * (levelTwo ? 1.12 : 1);
         this.state.debrisParticles.push({
           x: zone.x,
           y: zone.impactY - zone.radiusY,
-          vx: (Math.random() - 0.5) * 0.75,
-          vy: -(0.12 + Math.random() * 0.38),
+          vx: (Math.random() - 0.5) * (levelTwo ? 0.95 : 0.75),
+          vy: -(0.12 + Math.random() * (levelTwo ? 0.52 : 0.38)),
           life,
           maxLife: life,
-          radiusX: dust ? 0.007 : 0.0035,
-          radiusY: dust ? 0.005 : 0.003,
+          radiusX: (dust ? 0.007 : 0.0035) * intensity * (levelTwo ? 1.1 : 1),
+          radiusY: (dust ? 0.005 : 0.003) * intensity * (levelTwo ? 1.1 : 1),
           rotation: Math.random() * Math.PI,
           color: colors[index % colors.length]
         });
       }
-      if (this.state.debrisParticles.length > 56) {
-        this.state.debrisParticles.splice(0, this.state.debrisParticles.length - 56);
+      const particleLimit = levelTwo ? 120 : 56;
+      if (this.state.debrisParticles.length > particleLimit) {
+        this.state.debrisParticles.splice(0, this.state.debrisParticles.length - particleLimit);
       }
     }
 
     resetCollapseState() {
+      this.state.collapsingPlatforms = createCollapsingPlatforms(this.state.level.number);
+      this.state.movingObstacles = createMovingObstacles(this.state.level.number);
       this.state.collapseRocks = createCollapseRocks(this.state.level.number);
       this.state.collapseImpacts = [];
       this.state.debrisParticles = [];
@@ -2388,7 +2711,7 @@
           : paused
             ? "Take a breath. Resume when you are ready."
             : this.state.level.number === 2
-              ? "A/D or arrows move, W/Up/Space jump, Shift run, S/Down fall, E collect items / use the exit, P pause. Time your jumps across moving platforms."
+                ? "A/D or arrows move, W/Up/Space jump, Shift run, S/Down fall, E collect / exit, P pause. Leave unstable ledges and heed warnings."
               : "A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause. Watch for warning markers.";
       this.pauseButton.textContent = paused ? "RESUME DESCENT" : "PAUSE DESCENT";
       this.pauseButton.disabled = completed || gameOver;
