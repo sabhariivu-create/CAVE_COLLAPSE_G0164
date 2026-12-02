@@ -15,7 +15,6 @@
       this.height = 0;
       this.pixelRatio = 1;
       this.motes = [];
-      this.elapsed = 0;
 
       if (!this.context) {
         throw new Error("This browser could not create a 2D canvas context.");
@@ -37,16 +36,15 @@
         drift: 3 + Math.random() * 8,
         phase: Math.random() * Math.PI * 2
       }));
-      this.draw();
     }
 
-    draw(delta = 0) {
+    draw(state) {
       const ctx = this.context;
       const w = this.width;
       const h = this.height;
       if (!w || !h) return;
 
-      this.elapsed += delta;
+      const elapsed = state.elapsed;
       ctx.clearRect(0, 0, w, h);
 
       const atmosphere = ctx.createLinearGradient(0, 0, w, h);
@@ -65,8 +63,8 @@
 
       this.drawCaveWalls(ctx, w, h);
       this.drawFloor(ctx, w, h);
-      this.drawExplorer(ctx, w, h);
-      this.drawMotes(ctx);
+      this.drawExplorer(ctx, w, h, state.player, elapsed);
+      this.drawMotes(ctx, elapsed);
     }
 
     drawCaveWalls(ctx, w, h) {
@@ -140,10 +138,11 @@
       ctx.stroke();
     }
 
-    drawExplorer(ctx, w, h) {
-      const x = w * 0.57;
-      const y = h * 0.75;
+    drawExplorer(ctx, w, h, player, elapsed) {
+      const x = w * player.x;
+      const y = h * player.y;
       const scale = Math.min(w / 900, h / 560, 1.15);
+      const bob = player.moving ? Math.sin(elapsed * 12) * 2 * scale : 0;
       const beam = ctx.createRadialGradient(x, y - 40 * scale, 0, x, y - 40 * scale, h * 0.48);
       beam.addColorStop(0, "rgba(213, 237, 150, 0.18)");
       beam.addColorStop(1, "rgba(213, 237, 150, 0)");
@@ -160,19 +159,19 @@
       ctx.scale(scale, scale);
       ctx.fillStyle = "#0e130f";
       ctx.beginPath();
-      ctx.ellipse(0, 3, 13, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 3 + bob, 13, 16, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(-17, 23);
-      ctx.quadraticCurveTo(0, 11, 17, 23);
-      ctx.lineTo(21, 65);
-      ctx.lineTo(11, 68);
-      ctx.lineTo(8, 43);
-      ctx.lineTo(5, 76);
-      ctx.lineTo(-7, 76);
-      ctx.lineTo(-9, 44);
-      ctx.lineTo(-14, 68);
-      ctx.lineTo(-24, 65);
+      ctx.moveTo(-17, 23 + bob);
+      ctx.quadraticCurveTo(0, 11 + bob, 17, 23 + bob);
+      ctx.lineTo(21, 65 + bob);
+      ctx.lineTo(11, 68 + bob);
+      ctx.lineTo(8, 43 + bob);
+      ctx.lineTo(5, 76 + bob);
+      ctx.lineTo(-7, 76 + bob);
+      ctx.lineTo(-9, 44 + bob);
+      ctx.lineTo(-14, 68 + bob);
+      ctx.lineTo(-24, 65 + bob);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "#d3f36b";
@@ -182,13 +181,13 @@
       ctx.restore();
     }
 
-    drawMotes(ctx) {
+    drawMotes(ctx, elapsed) {
       this.motes.forEach((mote) => {
-        const driftedX = (mote.x + Math.sin(this.elapsed * 0.35 + mote.phase) * mote.drift + this.width) % this.width;
-        const alpha = 0.18 + (Math.sin(this.elapsed * 1.2 + mote.phase) + 1) * 0.16;
+        const driftedX = (mote.x + Math.sin(elapsed * 0.35 + mote.phase) * mote.drift + this.width) % this.width;
+        const alpha = 0.18 + (Math.sin(elapsed * 1.2 + mote.phase) + 1) * 0.16;
         ctx.fillStyle = `rgba(218, 237, 171, ${alpha})`;
         ctx.beginPath();
-        ctx.arc(driftedX, mote.y + Math.cos(this.elapsed * 0.24 + mote.phase) * 5, mote.radius, 0, Math.PI * 2);
+        ctx.arc(driftedX, mote.y + Math.cos(elapsed * 0.24 + mote.phase) * 5, mote.radius, 0, Math.PI * 2);
         ctx.fill();
       });
     }
@@ -206,30 +205,44 @@
       this.loadingLabel = document.getElementById("loading-label");
       this.loadingNote = document.getElementById("loading-note");
       this.beginButton = document.getElementById("begin-button");
+      this.pauseButton = document.getElementById("pause-button");
       this.returnButton = document.getElementById("return-button");
+      this.gameHeading = document.getElementById("game-heading");
+      this.gameMessage = document.getElementById("game-message");
       this.errorMessage = document.getElementById("error-message");
       this.renderer = new CaveRenderer(this.canvas);
       this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      this.started = false;
+      this.state = {
+        mode: "title",
+        elapsed: 0,
+        player: { x: 0.57, y: 0.75, moving: false },
+        input: { keys: new Set() }
+      };
       this.frameHandle = null;
       this.lastFrameTime = 0;
 
       this.handleResize = this.handleResize.bind(this);
       this.handleFrame = this.handleFrame.bind(this);
       this.handleStart = this.handleStart.bind(this);
+      this.handlePause = this.handlePause.bind(this);
       this.handleReturn = this.handleReturn.bind(this);
       this.handleKeyDown = this.handleKeyDown.bind(this);
+      this.handleKeyUp = this.handleKeyUp.bind(this);
+      this.clearInput = this.clearInput.bind(this);
     }
 
     initialize() {
       window.addEventListener("resize", this.handleResize);
       window.addEventListener("keydown", this.handleKeyDown);
+      window.addEventListener("keyup", this.handleKeyUp);
+      window.addEventListener("blur", this.clearInput);
 
       BOOT_STEPS.forEach((step, index) => {
         window.setTimeout(() => {
           if (index === 0) this.handleResize();
           if (index === 1) {
             this.beginButton.addEventListener("click", this.handleStart);
+            this.pauseButton.addEventListener("click", this.handlePause);
             this.returnButton.addEventListener("click", this.handleReturn);
           }
           if (index === BOOT_STEPS.length - 1) {
@@ -251,42 +264,138 @@
     }
 
     startLoop() {
-      if (this.reducedMotion) {
-        this.renderer.draw();
-        return;
-      }
+      if (this.frameHandle !== null) return;
       this.lastFrameTime = 0;
       this.frameHandle = window.requestAnimationFrame(this.handleFrame);
     }
 
     handleFrame(timestamp) {
+      this.frameHandle = null;
+      if (this.state.mode === "paused") return;
+
       const delta = this.lastFrameTime ? Math.min((timestamp - this.lastFrameTime) / 1000, 0.05) : 0;
       this.lastFrameTime = timestamp;
-      this.renderer.draw(delta);
+      this.update(delta);
+      this.render();
       this.frameHandle = window.requestAnimationFrame(this.handleFrame);
+    }
+
+    update(delta) {
+      if (!this.reducedMotion) this.state.elapsed += delta;
+      if (this.state.mode !== "playing") return;
+
+      const keys = this.state.input.keys;
+      let horizontal = Number(keys.has("arrowright") || keys.has("d")) -
+        Number(keys.has("arrowleft") || keys.has("a"));
+      let vertical = Number(keys.has("arrowdown") || keys.has("s")) -
+        Number(keys.has("arrowup") || keys.has("w"));
+      const magnitude = Math.hypot(horizontal, vertical);
+      this.state.player.moving = magnitude > 0;
+
+      if (magnitude > 0) {
+        horizontal /= magnitude;
+        vertical /= magnitude;
+        const speed = 0.32 * delta;
+        this.state.player.x = Math.max(0.34, Math.min(0.72, this.state.player.x + horizontal * speed));
+        this.state.player.y = Math.max(0.48, Math.min(0.78, this.state.player.y + vertical * speed));
+      }
+    }
+
+    render() {
+      this.renderer.draw(this.state);
     }
 
     handleResize() {
       this.renderer.resize();
+      this.render();
     }
 
     handleStart() {
-      this.started = true;
+      this.state.mode = "playing";
+      this.state.elapsed = 0;
+      this.state.player = { x: 0.57, y: 0.75, moving: false };
+      this.clearInput();
       this.startupScreen.hidden = true;
       this.gameScreen.hidden = false;
       this.canvas.setAttribute("aria-label", "Cave Collapse world initialized at the cave entrance");
-      this.returnButton.focus();
+      this.updateGamePanel();
+      this.render();
+      this.startLoop();
+      this.pauseButton.focus();
+    }
+
+    handlePause() {
+      if (this.state.mode === "playing") {
+        this.state.mode = "paused";
+        this.clearInput();
+        this.stopLoop();
+      } else if (this.state.mode === "paused") {
+        this.state.mode = "playing";
+        this.startLoop();
+      } else {
+        return;
+      }
+
+      this.updateGamePanel();
+      this.render();
+      this.pauseButton.focus();
+    }
+
+    updateGamePanel() {
+      const paused = this.state.mode === "paused";
+      this.gameHeading.textContent = paused ? "Descent paused." : "The descent begins here.";
+      this.gameMessage.textContent = paused
+        ? "Take a breath. Resume when you are ready."
+        : "Move with WASD or the arrow keys. Press P or Space to pause.";
+      this.pauseButton.textContent = paused ? "RESUME DESCENT" : "PAUSE DESCENT";
     }
 
     handleReturn() {
-      this.started = false;
+      this.state.mode = "title";
+      this.clearInput();
+      this.stopLoop();
       this.gameScreen.hidden = true;
       this.startupScreen.hidden = false;
       this.beginButton.focus();
+      this.startLoop();
+    }
+
+    stopLoop() {
+      if (this.frameHandle === null) return;
+      window.cancelAnimationFrame(this.frameHandle);
+      this.frameHandle = null;
+      this.lastFrameTime = 0;
     }
 
     handleKeyDown(event) {
-      if (event.key === "Escape" && this.started) this.handleReturn();
+      const key = event.key.toLowerCase();
+      const movementKeys = ["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"];
+
+      if (this.state.mode === "playing" && movementKeys.includes(key)) {
+        event.preventDefault();
+        this.state.input.keys.add(key);
+        return;
+      }
+
+      if (
+        this.state.mode !== "title" &&
+        !event.repeat &&
+        (key === "p" || event.code === "Space")
+      ) {
+        event.preventDefault();
+        this.handlePause();
+      } else if (key === "escape" && this.state.mode !== "title") {
+        this.handleReturn();
+      }
+    }
+
+    handleKeyUp(event) {
+      this.state.input.keys.delete(event.key.toLowerCase());
+    }
+
+    clearInput() {
+      this.state.input.keys.clear();
+      this.state.player.moving = false;
     }
 
     showError(error) {
