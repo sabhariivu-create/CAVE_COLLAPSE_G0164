@@ -480,6 +480,10 @@ h1 span {
   font-size: clamp(32px, 5vw, 48px);
 }
 
+.flow-screen[data-state="victory"] h2 {
+  text-shadow: 0 0 22px rgba(211, 243, 107, 0.42);
+}
+
 .flow-screen p {
   margin: 0;
   color: #b7bbb0;

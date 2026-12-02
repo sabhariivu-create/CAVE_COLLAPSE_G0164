@@ -13,6 +13,14 @@
   const TIMER_WARNING_SECONDS = 30;
   const TIMER_CRITICAL_SECONDS = 10;
   const TIMER_WARNING_INTERVAL_SECONDS = 5;
+  const GAME_STATE_TRANSITIONS = {
+    title: ["playing"],
+    playing: ["paused", "completed", "victory", "gameover", "title"],
+    paused: ["playing", "title"],
+    completed: ["playing", "title"],
+    victory: ["title"],
+    gameover: ["playing", "title"]
+  };
 
   const CAVE_WORLD = {
     name: "CAVE ESCAPE",
@@ -1934,7 +1942,9 @@
           complete: false,
           gameOver: false,
           gameOverReason: null,
-          timeRemaining: null
+          timeRemaining: null,
+          scoreAtStart: 0,
+          inventoryAtStart: createInventory()
         },
         inventory: createInventory(),
         collectionEffect: null,
@@ -2077,14 +2087,22 @@
     }
 
     startLoop() {
-      if (this.frameHandle !== null) return;
+      if (
+        this.frameHandle !== null ||
+        !["title", "playing"].includes(this.state.mode)
+      ) {
+        return;
+      }
       this.lastFrameTime = 0;
       this.frameHandle = window.requestAnimationFrame(this.handleFrame);
     }
 
     handleFrame(timestamp) {
       this.frameHandle = null;
-      if (this.state.mode === "paused") return;
+      if (!["title", "playing"].includes(this.state.mode)) {
+        this.lastFrameTime = 0;
+        return;
+      }
 
       const elapsedDelta = this.lastFrameTime
         ? Math.max(0, (timestamp - this.lastFrameTime) / 1000)
@@ -2093,7 +2111,24 @@
       this.lastFrameTime = timestamp;
       this.update(delta, elapsedDelta);
       this.render();
-      this.frameHandle = window.requestAnimationFrame(this.handleFrame);
+      if (
+        this.frameHandle === null &&
+        ["title", "playing"].includes(this.state.mode)
+      ) {
+        this.frameHandle = window.requestAnimationFrame(this.handleFrame);
+      }
+    }
+
+    transitionTo(nextMode) {
+      const currentMode = this.state.mode;
+      if (currentMode === nextMode) return true;
+      const allowedModes = GAME_STATE_TRANSITIONS[currentMode] || [];
+      if (!allowedModes.includes(nextMode)) {
+        console.warn(`Blocked invalid game state transition: ${currentMode} -> ${nextMode}.`);
+        return false;
+      }
+      this.state.mode = nextMode;
+      return true;
     }
 
     update(delta, elapsedDelta = delta) {
@@ -2288,9 +2323,9 @@
     triggerChallengeTimeout() {
       const state = this.state;
       if (state.level.gameOver || state.level.complete || state.mode !== "playing") return;
+      if (!this.transitionTo("gameover")) return;
       state.level.gameOver = true;
       state.level.gameOverReason = "time";
-      state.mode = "gameover";
       this.stopCaveAmbience();
       this.playGameOverSound();
       state.player.vx = 0;
@@ -2300,6 +2335,7 @@
       this.clearInput();
       this.updateChallengeTimerHud();
       this.updateGamePanel();
+      this.stopLoop();
       this.restartButton.focus();
     }
 
@@ -2540,9 +2576,9 @@
       player.transition = 0;
 
       if (player.health === 0) {
+        if (!this.transitionTo("gameover")) return;
         this.state.level.gameOver = true;
         this.state.level.gameOverReason = "health";
-        this.state.mode = "gameover";
         this.stopCaveAmbience();
         this.playGameOverSound();
         player.invulnerability = 0;
@@ -2553,6 +2589,7 @@
         this.clearInput();
         this.updateHealthHud();
         this.updateGamePanel();
+        this.stopLoop();
         this.restartButton.focus();
         return;
       }
@@ -2759,8 +2796,9 @@
         return;
       }
 
+      const nextMode = finalLevel ? "victory" : "completed";
+      if (!this.transitionTo(nextMode)) return;
       this.state.level.complete = true;
-      this.state.mode = "completed";
       this.stopCaveAmbience();
       this.playVictorySound();
       this.updateChallengeTimerHud();
@@ -2777,16 +2815,18 @@
         player.transition = 1;
       }
       this.clearInput();
+      this.stopLoop();
       this.gameScreen.hidden = true;
-      this.completionHeading.textContent = finalLevel ? "FINAL COLLAPSE COMPLETE" : "CAVE ESCAPE COMPLETE";
+      this.completionScreen.dataset.state = nextMode;
+      this.completionHeading.textContent = finalLevel ? "VICTORY" : "CAVE ESCAPE COMPLETE";
       this.completionMessage.textContent = finalLevel
         ? "You crossed the last chasm and escaped the final collapse."
         : "You escaped the cave with the complete survival kit.";
       this.completionBadge.textContent = finalLevel
-        ? "FINAL COLLAPSE / LEVEL 2"
+        ? "FINAL COLLAPSE / VICTORY"
         : "CAVE ESCAPE / LEVEL 1";
       this.continueLevel2Button.hidden = finalLevel;
-      this.completionReturnButton.textContent = "RETURN TO TITLE";
+      this.completionReturnButton.textContent = "RETURN TO MAIN MENU";
       this.syncMobileInput();
       this.updateCompletionSummary();
       this.completionScreen.hidden = false;
@@ -2814,6 +2854,7 @@
 
     handleContinueLevel2() {
       if (
+        this.state.mode !== "completed" ||
         this.state.level.number !== 1 ||
         !this.state.level.complete ||
         !this.hasAllTools()
@@ -2893,6 +2934,7 @@
     }
 
     handleStart() {
+      if (this.state.mode !== "title") return;
       const newRun = this.state.level.complete || this.state.level.gameOver;
       const levelNumber = newRun ? 1 : this.state.level.number;
       const health = levelNumber === 1 || newRun ? MAX_HEALTH : this.state.player.health;
@@ -2900,27 +2942,44 @@
     }
 
     handleRestart() {
+      if (!["paused", "gameover"].includes(this.state.mode)) return;
       const levelNumber = this.state.level.number;
-      this.startLevel(levelNumber, levelNumber === 1, MAX_HEALTH);
+      this.startLevel(levelNumber, levelNumber === 1, MAX_HEALTH, true);
     }
 
-    startLevel(levelNumber = 1, resetProgress = false, health = MAX_HEALTH) {
+    startLevel(levelNumber = 1, resetProgress = false, health = MAX_HEALTH, restarting = false) {
+      const allowedSourceModes = restarting ? ["paused", "gameover"] : ["title", "completed"];
+      if (!allowedSourceModes.includes(this.state.mode)) {
+        console.warn(`Blocked level start from game state: ${this.state.mode}.`);
+        return false;
+      }
+      if (![1, 2].includes(levelNumber)) {
+        console.error(`Cannot start invalid level number: ${levelNumber}.`);
+        return false;
+      }
+      if (!this.transitionTo("playing")) return false;
+
       this.stopCaveAmbience();
       if (resetProgress) {
         this.state.score = 0;
         this.state.inventory = createInventory();
+        this.state.level.checkpointIndex = 0;
+      } else if (restarting) {
+        this.state.score = this.state.level.scoreAtStart;
+        this.state.inventory = { ...this.state.level.inventoryAtStart };
         this.state.level.checkpointIndex = 0;
       } else if (this.state.level.number !== levelNumber) {
         this.state.level.checkpointIndex = 0;
       }
       this.state.level.number = levelNumber;
       const world = this.getWorld();
-      this.state.mode = "playing";
       this.state.elapsed = 0;
       this.state.level.complete = false;
       this.state.level.gameOver = false;
       this.state.level.gameOverReason = null;
       this.state.level.timeRemaining = levelNumber === 2 ? LEVEL_TWO_SURVIVAL_SECONDS : null;
+      this.state.level.scoreAtStart = this.state.score;
+      this.state.level.inventoryAtStart = { ...this.state.inventory };
       this.state.healthDamageTimer = 0;
       this.state.collectionEffect = null;
       this.state.movingPlatforms = createMovingPlatforms(levelNumber);
@@ -2944,16 +3003,17 @@
       this.startCaveAmbience();
       this.startLoop();
       this.pauseButton.focus();
+      return true;
     }
 
     handlePause() {
       if (this.state.mode === "playing") {
-        this.state.mode = "paused";
+        if (!this.transitionTo("paused")) return;
         this.clearInput();
         this.stopCaveAmbience();
         this.stopLoop();
       } else if (this.state.mode === "paused") {
-        this.state.mode = "playing";
+        if (!this.transitionTo("playing")) return;
         this.startCaveAmbience();
         this.startLoop();
       } else {
@@ -2967,20 +3027,26 @@
 
     updateGamePanel() {
       const world = this.getWorld();
+      const victory = this.state.mode === "victory";
       const paused = this.state.mode === "paused";
-      const completed = this.state.level.complete;
-      const gameOver = this.state.level.gameOver;
+      const completed = this.state.mode === "completed";
+      const gameOver = this.state.mode === "gameover";
       const touchInput = this.supportsTouchControls();
       const controlsHint = touchInput
         ? "Hold the arrows to move; tap JUMP to leap and USE to interact."
         : "A/D or arrows move, W/Up/Space jump, Shift run, S/Down fall, E interact, P pause.";
       this.levelBadge.textContent = `LEVEL ${this.state.level.number} / SURVIVAL / ${world.difficulty}`;
-      this.gameHeading.textContent = gameOver
-        ? "GAME OVER"
-        : completed ? "Escape complete." : paused ? "Descent paused." : world.name;
+      this.gameHeading.textContent = victory
+        ? "VICTORY"
+        : gameOver
+          ? "GAME OVER"
+          : completed
+            ? "Escape complete."
+            : paused ? "Descent paused." : world.name;
       this.gameScreen.dataset.gameOver = String(gameOver);
+      this.gameScreen.dataset.state = this.state.mode;
       this.gameScreen.dataset.level = String(this.state.level.number);
-      this.restartButton.hidden = !gameOver;
+      this.restartButton.hidden = !(paused || gameOver);
       this.restartButton.textContent = "RESTART LEVEL";
       this.updateInventoryHud();
       this.updateHealthHud();
@@ -2999,13 +3065,13 @@
               ? `${controlsHint} Leave unstable ledges and heed warnings.`
             : `${controlsHint} Watch for warning markers.`;
       this.pauseButton.textContent = paused ? "RESUME DESCENT" : "PAUSE DESCENT";
-      this.pauseButton.disabled = completed || gameOver;
+      this.pauseButton.disabled = completed || victory || gameOver;
       this.syncMobileInput();
     }
 
     handleReturn() {
+      if (this.state.mode === "title" || !this.transitionTo("title")) return;
       this.stopCaveAmbience();
-      this.state.mode = "title";
       this.syncMobileInput();
       this.state.collectionEffect = null;
       this.instructionsView.hidden = true;
