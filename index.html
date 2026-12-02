@@ -50,7 +50,36 @@
           <span class="eyebrow"><span class="eyebrow-line"></span> LEVEL 1 / SURVIVAL / EASY</span>
           <h2 id="game-heading">CAVE ESCAPE</h2>
           <p class="level-objective" id="level-objective">Reach the exit door. Checkpoints secured: 0/2.</p>
-          <p class="game-controls" id="game-message">A/D or arrows move, W/Up/Space jump, E interact, Shift run, S/Down fall, P pause.</p>
+          <div class="inventory-section">
+            <div class="inventory-heading">
+              <span>FIELD KIT</span>
+              <span id="tool-progress" aria-live="polite">0 / 3 TOOLS</span>
+            </div>
+            <ul class="tool-inventory" aria-label="Survival tool inventory">
+              <li class="tool-slot" id="tool-slot-torch" data-collected="false" aria-label="Torch not collected">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M11 12 8 22" fill="none" stroke="#b48b55" stroke-linecap="round" stroke-width="3"/>
+                  <path d="M12 2c-3 3-4 5-2 8 1 1 2 1 2 2 3-2 5-5 2-8l-1 4c0-2 0-4-1-6Z" fill="#ef883d"/>
+                  <path d="M12 6c-1 2-1 3 1 5 1-2 1-3-1-5Z" fill="#ffe38a"/>
+                </svg>
+                <span class="tool-details"><span class="tool-name">Torch</span><span class="tool-status">NEEDED</span></span>
+              </li>
+              <li class="tool-slot" id="tool-slot-rope" data-collected="false" aria-label="Rope not collected">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 4c-9 0-9 15 0 15s9-15 0-15Zm0 4c-4 0-4 7 0 7s4-7 0-7Zm0 0c-2-2-5-1-6 1m6 6c2 2 5 1 6-1" fill="none" stroke="#c5a475" stroke-linecap="round" stroke-width="1.8"/>
+                </svg>
+                <span class="tool-details"><span class="tool-name">Rope</span><span class="tool-status">NEEDED</span></span>
+              </li>
+              <li class="tool-slot" id="tool-slot-pickaxe" data-collected="false" aria-label="Pickaxe not collected">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m7 21 9-13" fill="none" stroke="#8a6542" stroke-linecap="round" stroke-width="3"/>
+                  <path d="M4 8c5-5 11-5 17-1l-2 3c-4-3-8-3-12 1L4 8Z" fill="#b9d1c8" stroke="#dbe5d8" stroke-linejoin="round" stroke-width="1"/>
+                </svg>
+                <span class="tool-details"><span class="tool-name">Pickaxe</span><span class="tool-status">NEEDED</span></span>
+              </li>
+            </ul>
+          </div>
+          <p class="game-controls" id="game-message">A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause.</p>
           <button class="secondary-button" id="pause-button" type="button">PAUSE DESCENT</button>
           <button class="secondary-button" id="return-button" type="button">RETURN TO TITLE</button>
         </section>

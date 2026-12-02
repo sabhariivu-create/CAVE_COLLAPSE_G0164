@@ -295,6 +295,85 @@ h1 span {
   line-height: 1.5;
 }
 
+.inventory-section {
+  margin-top: 12px;
+}
+
+.inventory-heading {
+  display: flex;
+  justify-content: space-between;
+  color: #aab79a;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+}
+
+#tool-progress {
+  color: var(--accent);
+}
+
+.tool-inventory {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 7px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tool-slot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px 5px;
+  border: 1px solid rgba(208, 216, 191, 0.16);
+  border-radius: 3px;
+  background: rgba(15, 21, 17, 0.48);
+  color: #b6bdad;
+}
+
+.tool-slot svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  opacity: 0.45;
+}
+
+.tool-details {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.tool-name {
+  overflow: hidden;
+  font-size: 9px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.tool-status {
+  color: #868e80;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 6px;
+  letter-spacing: 0.06em;
+}
+
+.tool-slot[data-collected="true"] {
+  border-color: rgba(211, 243, 107, 0.48);
+  background: rgba(114, 139, 75, 0.2);
+  color: #e1edc6;
+}
+
+.tool-slot[data-collected="true"] svg {
+  opacity: 1;
+}
+
+.tool-slot[data-collected="true"] .tool-status {
+  color: var(--accent);
+}
+
 .in-game-panel .game-controls {
   margin-top: 8px;
   font-size: 11px;

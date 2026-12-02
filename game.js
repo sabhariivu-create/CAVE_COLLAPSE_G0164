@@ -41,6 +41,11 @@
     interactables: [
       { x: 0.54, y: 0.47, radiusX: 0.11, radiusY: 0.14, label: "the wall torch" },
       { x: 0.72, y: 0.75, radiusX: 0.11, radiusY: 0.14, label: "the glowing crystal" }
+    ],
+    tools: [
+      { id: "torch", name: "Torch", x: 0.18, y: 0.84, radiusX: 0.075, radiusY: 0.13, color: "#f4a64d" },
+      { id: "rope", name: "Rope", x: 0.5, y: 0.57, radiusX: 0.08, radiusY: 0.14, color: "#c5a475" },
+      { id: "pickaxe", name: "Pickaxe", x: 0.85, y: 0.84, radiusX: 0.075, radiusY: 0.13, color: "#b9d1c8" }
     ]
   };
 
@@ -147,7 +152,9 @@
       this.drawCrystals(ctx, w, h, elapsed);
       this.drawTorches(ctx, w, h, elapsed);
       this.drawLevelFeatures(ctx, w, h, state);
+      this.drawCollectibles(ctx, w, h, state);
       this.drawExplorer(ctx, w, h, state.player, elapsed);
+      this.drawCollectionEffect(ctx, w, h, state.collectionEffect);
       this.drawFog(ctx, w, h, elapsed);
       this.drawMotes(ctx, elapsed);
     }
@@ -601,14 +608,15 @@
       const doorWidth = w * 0.06;
       const doorHeight = h * 0.17;
       const doorTop = exitFloor - doorHeight;
+      const exitUnlocked = CAVE_WORLD.tools.every((tool) => state.inventory[tool.id]);
       const doorGlow = ctx.createRadialGradient(exitX, doorTop + doorHeight * 0.6, 0, exitX, doorTop + doorHeight * 0.6, w * 0.12);
-      doorGlow.addColorStop(0, state.level.complete ? "rgba(211, 243, 107, 0.3)" : "rgba(196, 177, 108, 0.18)");
+      doorGlow.addColorStop(0, state.level.complete || exitUnlocked ? "rgba(211, 243, 107, 0.3)" : "rgba(196, 177, 108, 0.18)");
       doorGlow.addColorStop(1, "rgba(113, 132, 81, 0)");
       ctx.fillStyle = doorGlow;
       ctx.fillRect(exitX - w * 0.12, doorTop - h * 0.03, w * 0.24, doorHeight + h * 0.08);
 
       ctx.fillStyle = "#182019";
-      ctx.strokeStyle = state.level.complete ? "#d5f36b" : "#a8a06a";
+      ctx.strokeStyle = state.level.complete || exitUnlocked ? "#d5f36b" : "#a8a06a";
       ctx.lineWidth = Math.max(2, w * 0.002);
       ctx.beginPath();
       ctx.moveTo(exitX - doorWidth / 2, exitFloor);
@@ -619,8 +627,23 @@
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = state.level.complete ? "#b8d76e" : "#89966b";
+      ctx.fillStyle = state.level.complete || exitUnlocked ? "#b8d76e" : "#89966b";
       ctx.fillRect(exitX - doorWidth * 0.31, doorTop + doorHeight * 0.4, doorWidth * 0.62, doorHeight * 0.6);
+      if (!exitUnlocked) {
+        ctx.strokeStyle = "#c1b27b";
+        ctx.lineWidth = Math.max(1.5, w * 0.0015);
+        for (let index = -1; index <= 1; index += 1) {
+          const barX = exitX + doorWidth * index * 0.18;
+          ctx.beginPath();
+          ctx.moveTo(barX, doorTop + doorHeight * 0.42);
+          ctx.lineTo(barX, exitFloor - doorHeight * 0.03);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(exitX - doorWidth * 0.31, doorTop + doorHeight * 0.62);
+        ctx.lineTo(exitX + doorWidth * 0.31, doorTop + doorHeight * 0.62);
+        ctx.stroke();
+      }
       ctx.fillStyle = "#e8d18b";
       ctx.beginPath();
       ctx.arc(exitX + doorWidth * 0.19, doorTop + doorHeight * 0.72, Math.max(1.5, w * 0.002), 0, Math.PI * 2);
@@ -628,7 +651,130 @@
       ctx.fillStyle = "#d9e8ba";
       ctx.font = `${Math.max(8, h * 0.014)}px Consolas, "Courier New", monospace`;
       ctx.textAlign = "center";
-      ctx.fillText("EXIT", exitX, doorTop - h * 0.025);
+      ctx.fillText(exitUnlocked ? "EXIT" : "LOCKED", exitX, doorTop - h * 0.025);
+      ctx.restore();
+    }
+
+    drawCollectibles(ctx, w, h, state) {
+      CAVE_WORLD.tools.forEach((tool, index) => {
+        if (state.inventory[tool.id]) return;
+
+        const x = w * tool.x;
+        const bob = Math.sin(state.elapsed * 3 + index) * h * 0.006;
+        const y = h * tool.y - bob;
+        const glowRadius = h * 0.055;
+        const glow = ctx.createRadialGradient(x, y - h * 0.025, 0, x, y - h * 0.025, glowRadius);
+        glow.addColorStop(0, `${tool.color}44`);
+        glow.addColorStop(1, `${tool.color}00`);
+        ctx.fillStyle = glow;
+        ctx.fillRect(x - glowRadius, y - glowRadius, glowRadius * 2, glowRadius * 2);
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(Math.min(1.2, h / 560), Math.min(1.2, h / 560));
+        ctx.fillStyle = "rgba(6, 10, 7, 0.65)";
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 10, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (tool.id === "torch") {
+          ctx.lineCap = "round";
+          ctx.strokeStyle = "#6e4d2a";
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(-2, 4);
+          ctx.lineTo(3, -13);
+          ctx.stroke();
+          ctx.strokeStyle = "#c39a5d";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-1, -3);
+          ctx.lineTo(2, -4);
+          ctx.stroke();
+          ctx.fillStyle = "#f47836";
+          ctx.beginPath();
+          ctx.moveTo(-4, -12);
+          ctx.quadraticCurveTo(-8, -20, 1, -28);
+          ctx.quadraticCurveTo(0, -21, 5, -19);
+          ctx.quadraticCurveTo(9, -12, 2, -10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#ffe38a";
+          ctx.beginPath();
+          ctx.moveTo(-1, -13);
+          ctx.quadraticCurveTo(-3, -18, 2, -22);
+          ctx.quadraticCurveTo(1, -17, 4, -15);
+          ctx.quadraticCurveTo(4, -12, -1, -13);
+          ctx.fill();
+        } else if (tool.id === "rope") {
+          ctx.lineCap = "round";
+          ctx.strokeStyle = "#70583d";
+          ctx.lineWidth = 5;
+          [-5, 0, 5].forEach((offset) => {
+            ctx.beginPath();
+            ctx.ellipse(offset, -7, 7, 8, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          });
+          ctx.strokeStyle = "#d0b183";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, -7, 7, 8, 0, 0.2, Math.PI * 1.8);
+          ctx.moveTo(5, -1);
+          ctx.quadraticCurveTo(11, 3, 8, 7);
+          ctx.stroke();
+        } else {
+          ctx.lineCap = "round";
+          ctx.strokeStyle = "#795735";
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(-7, 5);
+          ctx.lineTo(6, -13);
+          ctx.stroke();
+          ctx.strokeStyle = "#c1d0c8";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(-8, -14);
+          ctx.quadraticCurveTo(0, -21, 11, -15);
+          ctx.lineTo(7, -9);
+          ctx.stroke();
+          ctx.strokeStyle = "#e0e8dd";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(-6, -14);
+          ctx.quadraticCurveTo(1, -19, 9, -15);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.fillStyle = "#e4e9d8";
+        ctx.font = `${Math.max(8, h * 0.012)}px Consolas, "Courier New", monospace`;
+        ctx.textAlign = "center";
+        ctx.fillText(tool.name.toUpperCase(), x, y - h * 0.055);
+      });
+    }
+
+    drawCollectionEffect(ctx, w, h, effect) {
+      if (!effect) return;
+      const progress = Math.min(1, effect.elapsed / 0.72);
+      const alpha = 1 - progress;
+      const x = w * effect.x;
+      const y = h * effect.y - h * progress * 0.045;
+      const spread = h * (0.014 + progress * 0.045);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = effect.color;
+      for (let index = 0; index < 8; index += 1) {
+        const angle = (Math.PI * 2 * index) / 8;
+        const particleX = x + Math.cos(angle) * spread;
+        const particleY = y + Math.sin(angle) * spread;
+        ctx.beginPath();
+        ctx.arc(particleX, particleY, Math.max(1.5, h * 0.003), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.textAlign = "center";
+      ctx.font = `${Math.max(9, h * 0.014)}px Consolas, "Courier New", monospace`;
+      ctx.fillText(`${effect.name.toUpperCase()} ACQUIRED`, x, y - h * 0.055);
       ctx.restore();
     }
 
@@ -922,15 +1068,19 @@
       this.gameHeading = document.getElementById("game-heading");
       this.gameMessage = document.getElementById("game-message");
       this.levelObjective = document.getElementById("level-objective");
+      this.toolProgress = document.getElementById("tool-progress");
       this.errorMessage = document.getElementById("error-message");
       this.renderer = new CaveRenderer(this.canvas);
       this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      this.audioContext = null;
       this.state = {
         mode: "title",
         elapsed: 0,
         player: createPlayer(),
         input: { keys: new Set(), jumpQueued: false },
-        level: { checkpointIndex: 0, complete: false }
+        level: { checkpointIndex: 0, complete: false },
+        inventory: { torch: false, rope: false, pickaxe: false },
+        collectionEffect: null
       };
       this.frameHandle = null;
       this.lastFrameTime = 0;
@@ -997,6 +1147,10 @@
     update(delta) {
       if (!this.reducedMotion) this.state.elapsed += delta;
       if (this.state.mode !== "playing" || this.state.level.complete) return;
+      if (this.state.collectionEffect) {
+        this.state.collectionEffect.elapsed += delta;
+        if (this.state.collectionEffect.elapsed >= 0.72) this.state.collectionEffect = null;
+      }
 
       const player = this.state.player;
       const keys = this.state.input.keys;
@@ -1167,7 +1321,12 @@
         Math.abs(player.x - exit.x) <= exit.radiusX &&
         Math.abs(player.y - exit.y) <= exit.radiusY
       ) {
-        this.completeLevel();
+        if (this.hasAllTools()) {
+          this.completeLevel();
+        } else {
+          const message = "The exit is locked. Collect all three tools first.";
+          if (this.gameMessage.textContent !== message) this.gameMessage.textContent = message;
+        }
       }
     }
 
@@ -1193,9 +1352,25 @@
     updateLevelObjective() {
       const checkpointCount = this.state.level.checkpointIndex;
       const checkpointTotal = CAVE_WORLD.checkpoints.length - 1;
+      const toolsCollected = CAVE_WORLD.tools.filter((tool) => this.state.inventory[tool.id]).length;
       this.levelObjective.textContent = this.state.level.complete
         ? "Objective complete — you escaped the cave."
-        : `Reach the exit door. Checkpoints secured: ${checkpointCount}/${checkpointTotal}.`;
+        : toolsCollected === CAVE_WORLD.tools.length
+          ? `Tools secured. Reach the exit door. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
+          : `Collect all tools (${toolsCollected}/${CAVE_WORLD.tools.length}), then reach the exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`;
+    }
+
+    updateInventoryHud() {
+      const collectedCount = CAVE_WORLD.tools.filter((tool) => this.state.inventory[tool.id]).length;
+      this.toolProgress.textContent = `${collectedCount} / ${CAVE_WORLD.tools.length} TOOLS`;
+      CAVE_WORLD.tools.forEach((tool) => {
+        const collected = this.state.inventory[tool.id];
+        const slot = document.getElementById(`tool-slot-${tool.id}`);
+        slot.dataset.collected = String(collected);
+        slot.setAttribute("aria-label", `${tool.name} ${collected ? "collected" : "not collected"}`);
+        slot.querySelector(".tool-status").textContent = collected ? "COLLECTED" : "NEEDED";
+      });
+      this.updateLevelObjective();
     }
 
     render() {
@@ -1211,11 +1386,12 @@
       this.state.mode = "playing";
       this.state.elapsed = 0;
       this.state.level.complete = false;
+      this.state.collectionEffect = null;
       this.state.player = createPlayer(CAVE_WORLD.checkpoints[this.state.level.checkpointIndex]);
       this.clearInput();
       this.startupScreen.hidden = true;
       this.gameScreen.hidden = false;
-      this.canvas.setAttribute("aria-label", "Cave Escape level with platforms, checkpoints, and an exit door");
+      this.canvas.setAttribute("aria-label", "Cave Escape level with survival tools, platforms, checkpoints, and an exit door");
       this.updateGamePanel();
       this.render();
       this.startLoop();
@@ -1245,18 +1421,19 @@
       this.gameHeading.textContent = completed
         ? "Escape complete."
         : paused ? "Descent paused." : "CAVE ESCAPE";
-      this.updateLevelObjective();
+      this.updateInventoryHud();
       this.gameMessage.textContent = completed
         ? "You found the way out. Return to the title to play again."
         : paused
           ? "Take a breath. Resume when you are ready."
-          : "A/D or arrows move, W/Up/Space jump, E interact, Shift run, S/Down fall, P pause.";
+          : "A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause.";
       this.pauseButton.textContent = paused ? "RESUME DESCENT" : "PAUSE DESCENT";
       this.pauseButton.disabled = completed;
     }
 
     handleReturn() {
       this.state.mode = "title";
+      this.state.collectionEffect = null;
       this.clearInput();
       this.stopLoop();
       this.gameScreen.hidden = true;
@@ -1275,6 +1452,19 @@
     interact() {
       const player = this.state.player;
       const centerY = player.y - CAVE_WORLD.playerHeight / 2;
+      const tool = CAVE_WORLD.tools.find((item) =>
+        Math.abs(player.x - item.x) <= item.radiusX &&
+        Math.abs(centerY - item.y) <= item.radiusY
+      );
+      if (tool) {
+        if (this.state.inventory[tool.id]) {
+          this.gameMessage.textContent = `${tool.name} is already in your field kit.`;
+          return;
+        }
+        this.collectTool(tool);
+        return;
+      }
+
       const target = CAVE_WORLD.interactables.find((object) =>
         Math.abs(player.x - object.x) <= object.radiusX &&
         Math.abs(centerY - object.y) <= object.radiusY
@@ -1282,6 +1472,53 @@
       this.gameMessage.textContent = target
         ? `You examine ${target.label}.`
         : "There is nothing nearby to interact with.";
+    }
+
+    hasAllTools() {
+      return CAVE_WORLD.tools.every((tool) => this.state.inventory[tool.id]);
+    }
+
+    collectTool(tool) {
+      if (this.state.inventory[tool.id]) return;
+      this.state.inventory[tool.id] = true;
+      this.state.collectionEffect = {
+        name: tool.name,
+        x: tool.x,
+        y: tool.y,
+        color: tool.color,
+        elapsed: 0
+      };
+      this.updateInventoryHud();
+      const collectedCount = CAVE_WORLD.tools.filter((item) => this.state.inventory[item.id]).length;
+      this.gameMessage.textContent = `${tool.name} collected. ${collectedCount}/${CAVE_WORLD.tools.length} tools secured.`;
+      this.playCollectionSound();
+    }
+
+    playCollectionSound() {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) {
+        console.warn("Collection sound effects are unavailable in this browser.");
+        return;
+      }
+      if (!this.audioContext) this.audioContext = new AudioContextConstructor();
+      const context = this.audioContext;
+      if (context.state === "suspended") {
+        context.resume().catch((error) => console.warn("Unable to resume collection audio:", error));
+      }
+
+      const startTime = context.currentTime;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "triangle";
+      oscillator.frequency.setValueAtTime(520, startTime);
+      oscillator.frequency.exponentialRampToValueAtTime(880, startTime + 0.12);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.12, startTime + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.23);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(startTime);
+      oscillator.stop(startTime + 0.24);
     }
 
     handleKeyDown(event) {
