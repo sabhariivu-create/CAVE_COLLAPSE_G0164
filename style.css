@@ -374,11 +374,22 @@ h1 span {
   color: var(--accent);
 }
 
+.status-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(208, 216, 191, 0.16);
+  border-radius: 3px;
+  background: rgba(15, 21, 17, 0.48);
+}
+
 .health-hud {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 7px;
   color: #b6bdad;
   font-family: Consolas, "Courier New", monospace;
   font-size: 8px;
@@ -405,10 +416,39 @@ h1 span {
 }
 
 .health-count {
-  margin-left: auto;
   color: #e4d8c1;
   font-size: 9px;
   letter-spacing: 0.04em;
+}
+
+.health-hud[data-damaged="true"] {
+  animation: health-hit 0.48s ease-in-out;
+}
+
+.score-hud {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  color: #aab79a;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 7px;
+  letter-spacing: 0.12em;
+}
+
+.score-hud strong {
+  color: var(--accent);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
+.in-game-panel[data-game-over="true"] h2 {
+  color: #e0836a;
+  text-shadow: 0 0 16px rgba(224, 131, 106, 0.24);
+}
+
+@keyframes health-hit {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  45% { transform: scale(1.04); filter: brightness(1.8); }
 }
 
 .in-game-panel .game-controls {
@@ -462,6 +502,12 @@ h1 span {
 
 [hidden] {
   display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .health-hud[data-damaged="true"] {
+    animation: none;
+  }
 }
 
 @media (max-width: 640px) {

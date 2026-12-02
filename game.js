@@ -7,6 +7,8 @@
     { progress: 100, label: "Ready to descend", note: "All systems are online." }
   ];
   const MAX_HEALTH = 3;
+  const TOOL_SCORE = 100;
+  const CHECKPOINT_BONUS = 250;
 
   const CAVE_WORLD = {
     floorY: 0.84,
@@ -1221,10 +1223,13 @@
       this.beginButton = document.getElementById("begin-button");
       this.pauseButton = document.getElementById("pause-button");
       this.returnButton = document.getElementById("return-button");
+      this.restartButton = document.getElementById("restart-button");
       this.gameHeading = document.getElementById("game-heading");
       this.gameMessage = document.getElementById("game-message");
       this.levelObjective = document.getElementById("level-objective");
       this.toolProgress = document.getElementById("tool-progress");
+      this.scoreCount = document.getElementById("score-count");
+      this.healthHud = document.getElementById("health-hud");
       this.healthMeter = document.getElementById("health-meter");
       this.healthCount = document.getElementById("health-count");
       this.errorMessage = document.getElementById("error-message");
@@ -1234,9 +1239,11 @@
       this.state = {
         mode: "title",
         elapsed: 0,
+        score: 0,
+        healthDamageTimer: 0,
         player: createPlayer(),
         input: { keys: new Set(), jumpQueued: false },
-        level: { checkpointIndex: 0, complete: false },
+        level: { checkpointIndex: 0, complete: false, gameOver: false },
         inventory: { torch: false, rope: false, pickaxe: false },
         collectionEffect: null,
         collapseRocks: createCollapseRocks(),
@@ -1251,6 +1258,7 @@
       this.handleResize = this.handleResize.bind(this);
       this.handleFrame = this.handleFrame.bind(this);
       this.handleStart = this.handleStart.bind(this);
+      this.handleRestart = this.handleRestart.bind(this);
       this.handlePause = this.handlePause.bind(this);
       this.handleReturn = this.handleReturn.bind(this);
       this.handleKeyDown = this.handleKeyDown.bind(this);
@@ -1269,6 +1277,7 @@
           if (index === 0) this.handleResize();
           if (index === 1) {
             this.beginButton.addEventListener("click", this.handleStart);
+            this.restartButton.addEventListener("click", this.handleRestart);
             this.pauseButton.addEventListener("click", this.handlePause);
             this.returnButton.addEventListener("click", this.handleReturn);
           }
@@ -1309,7 +1318,11 @@
 
     update(delta) {
       if (!this.reducedMotion) this.state.elapsed += delta;
-      if (this.state.mode !== "playing" || this.state.level.complete) return;
+      if (this.state.healthDamageTimer > 0) {
+        this.state.healthDamageTimer = Math.max(0, this.state.healthDamageTimer - delta);
+        if (this.state.healthDamageTimer === 0) this.healthHud.dataset.damaged = "false";
+      }
+      if (this.state.mode !== "playing" || this.state.level.complete || this.state.level.gameOver) return;
       if (this.state.collectionEffect) {
         this.state.collectionEffect.elapsed += delta;
         if (this.state.collectionEffect.elapsed >= 0.72) this.state.collectionEffect = null;
@@ -1407,6 +1420,7 @@
         );
         if (hazard) this.damagePlayer(player, hazard[0]);
       }
+      if (this.state.level.gameOver) return;
 
       player.moving = Math.abs(player.vx) > 0.035;
       const animation = player.damageTimer > 0
@@ -1429,6 +1443,7 @@
       }
 
       this.updateCollapseHazards(player, delta);
+      if (this.state.level.gameOver) return;
       this.checkLevelProgress(player);
     }
 
@@ -1459,18 +1474,31 @@
     }
 
     damagePlayer(player, hazardX, source = "A cave hazard") {
-      if (player.invulnerability > 0) return;
+      if (player.invulnerability > 0 || this.state.level.gameOver) return;
       player.health = Math.max(0, player.health - 1);
+      player.damageTimer = 0.62;
+      this.state.healthDamageTimer = 0.48;
+      player.previousAnimation = player.animation;
+      player.previousAnimationTime = player.animationTime;
+      player.animation = "damage";
+      player.animationTime = 0;
+      player.transition = 0;
+
       if (player.health === 0) {
-        const checkpoint = CAVE_WORLD.checkpoints[this.state.level.checkpointIndex];
-        Object.assign(player, createPlayer(checkpoint));
-        player.invulnerability = 1.6;
+        this.state.level.gameOver = true;
+        this.state.mode = "gameover";
+        player.invulnerability = 0;
+        player.vx = 0;
+        player.vy = 0;
+        player.grounded = true;
+        player.moving = false;
+        this.clearInput();
         this.updateHealthHud();
-        this.gameMessage.textContent = `You were rescued at ${checkpoint.label.toLowerCase()}. Health restored.`;
+        this.updateGamePanel();
+        this.restartButton.focus();
         return;
       }
 
-      player.damageTimer = 0.62;
       player.invulnerability = 1.1;
       player.vx = player.x < hazardX ? -0.2 : 0.2;
       player.vy = -0.3;
@@ -1610,8 +1638,10 @@
         Math.abs(player.y - checkpoint.y) <= 0.22
       ) {
         this.state.level.checkpointIndex = nextCheckpointIndex;
+        this.state.score += CHECKPOINT_BONUS;
+        this.updateScoreHud();
         this.updateLevelObjective();
-        this.gameMessage.textContent = `Checkpoint secured: ${checkpoint.label.toLowerCase()}.`;
+        this.gameMessage.textContent = `Checkpoint secured: ${checkpoint.label.toLowerCase()}. +${CHECKPOINT_BONUS} points.`;
       }
 
       const exit = CAVE_WORLD.exit;
@@ -1677,9 +1707,15 @@
       const health = this.state.player.health;
       this.healthCount.textContent = `${health} / ${MAX_HEALTH}`;
       this.healthMeter.setAttribute("aria-label", `Health ${health} of ${MAX_HEALTH}`);
+      this.healthHud.dataset.damaged = String(this.state.healthDamageTimer > 0);
       this.healthMeter.querySelectorAll(".health-segment").forEach((segment, index) => {
         segment.dataset.active = String(index < health);
       });
+    }
+
+    updateScoreHud() {
+      this.scoreCount.textContent = String(this.state.score).padStart(6, "0");
+      this.scoreCount.setAttribute("aria-label", `Score ${this.state.score} points`);
     }
 
     render() {
@@ -1692,9 +1728,24 @@
     }
 
     handleStart() {
+      this.startLevel(this.state.level.complete || this.state.level.gameOver);
+    }
+
+    handleRestart() {
+      this.startLevel(true);
+    }
+
+    startLevel(resetProgress) {
+      if (resetProgress) {
+        this.state.score = 0;
+        this.state.inventory = { torch: false, rope: false, pickaxe: false };
+        this.state.level.checkpointIndex = 0;
+      }
       this.state.mode = "playing";
       this.state.elapsed = 0;
       this.state.level.complete = false;
+      this.state.level.gameOver = false;
+      this.state.healthDamageTimer = 0;
       this.state.collectionEffect = null;
       this.resetCollapseState();
       this.state.player = createPlayer(CAVE_WORLD.checkpoints[this.state.level.checkpointIndex]);
@@ -1728,18 +1779,25 @@
     updateGamePanel() {
       const paused = this.state.mode === "paused";
       const completed = this.state.level.complete;
-      this.gameHeading.textContent = completed
-        ? "Escape complete."
-        : paused ? "Descent paused." : "CAVE ESCAPE";
+      const gameOver = this.state.level.gameOver;
+      this.gameHeading.textContent = gameOver
+        ? "GAME OVER"
+        : completed ? "Escape complete." : paused ? "Descent paused." : "CAVE ESCAPE";
+      this.gameScreen.dataset.gameOver = String(gameOver);
+      this.restartButton.hidden = !gameOver && !completed;
+      this.restartButton.textContent = gameOver ? "RESTART LEVEL" : "PLAY AGAIN";
       this.updateInventoryHud();
       this.updateHealthHud();
-      this.gameMessage.textContent = completed
-        ? "You found the way out. Return to the title to play again."
-        : paused
-          ? "Take a breath. Resume when you are ready."
-          : "A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause. Watch for warning markers.";
+      this.updateScoreHud();
+      this.gameMessage.textContent = gameOver
+        ? `Your run ended. Final score: ${this.state.score}. Restart to try again.`
+        : completed
+          ? `You escaped the cave. Final score: ${this.state.score}.`
+          : paused
+            ? "Take a breath. Resume when you are ready."
+            : "A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause. Watch for warning markers.";
       this.pauseButton.textContent = paused ? "RESUME DESCENT" : "PAUSE DESCENT";
-      this.pauseButton.disabled = completed;
+      this.pauseButton.disabled = completed || gameOver;
     }
 
     handleReturn() {
@@ -1793,6 +1851,7 @@
     collectTool(tool) {
       if (this.state.inventory[tool.id]) return;
       this.state.inventory[tool.id] = true;
+      this.state.score += TOOL_SCORE;
       this.state.collectionEffect = {
         name: tool.name,
         x: tool.x,
@@ -1801,8 +1860,9 @@
         elapsed: 0
       };
       this.updateInventoryHud();
+      this.updateScoreHud();
       const collectedCount = CAVE_WORLD.tools.filter((item) => this.state.inventory[item.id]).length;
-      this.gameMessage.textContent = `${tool.name} collected. ${collectedCount}/${CAVE_WORLD.tools.length} tools secured.`;
+      this.gameMessage.textContent = `${tool.name} collected. +${TOOL_SCORE} points. ${collectedCount}/${CAVE_WORLD.tools.length} tools secured.`;
       this.playCollectionSound();
     }
 
@@ -1839,7 +1899,9 @@
       const jumpKeys = ["arrowup", "w"];
       const isSpace = event.code === "Space" || key === " ";
       const jumpKey = isSpace ? "space" : key;
-      const active = this.state.mode === "playing" && !this.state.level.complete;
+      const active = this.state.mode === "playing" &&
+        !this.state.level.complete &&
+        !this.state.level.gameOver;
 
       if (active && (jumpKeys.includes(key) || isSpace)) {
         event.preventDefault();
@@ -1872,8 +1934,7 @@
       }
 
       if (
-        this.state.mode !== "title" &&
-        !this.state.level.complete &&
+        (this.state.mode === "playing" || this.state.mode === "paused") &&
         !event.repeat &&
         key === "p"
       ) {
