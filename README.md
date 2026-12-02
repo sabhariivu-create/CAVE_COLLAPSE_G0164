@@ -25,6 +25,8 @@ In **Cave Escape**, collect the Torch, Rope, and Pickaxe to unlock the exit. Con
 
 Items award 100 points each; newly reached checkpoints award 250 points. The Level 2 timer stops while paused and after winning. A run ends if health reaches zero or the timer expires. Restarting Level 1 starts a fresh run; restarting Level 2 resets that level's items and restores the score and inventory carried into it.
 
+Gameplay pauses automatically when the browser tab becomes hidden, so the Level 2 timer does not continue while you are away. Resume manually when you return.
+
 ## Controls
 
 | Action | Keyboard | Touch screen |

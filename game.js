@@ -1998,6 +1998,7 @@
       this.handleReturn = this.handleReturn.bind(this);
       this.handleKeyDown = this.handleKeyDown.bind(this);
       this.handleKeyUp = this.handleKeyUp.bind(this);
+      this.handleVisibilityChange = this.handleVisibilityChange.bind(this);
       this.handleTouchPointerDown = this.handleTouchPointerDown.bind(this);
       this.handleTouchPointerEnd = this.handleTouchPointerEnd.bind(this);
       this.handleTouchControlClick = this.handleTouchControlClick.bind(this);
@@ -2010,6 +2011,7 @@
       window.addEventListener("keydown", this.handleKeyDown);
       window.addEventListener("keyup", this.handleKeyUp);
       window.addEventListener("blur", this.clearInput);
+      document.addEventListener("visibilitychange", this.handleVisibilityChange);
       if (window.ResizeObserver) {
         this.resizeObserver = new window.ResizeObserver(this.handleResize);
         this.resizeObserver.observe(this.gameFrame);
@@ -3043,7 +3045,16 @@
 
       this.updateGamePanel();
       this.render();
-      this.pauseButton.focus();
+      if (document.visibilityState !== "hidden") this.pauseButton.focus();
+    }
+
+    handleVisibilityChange() {
+      if (document.visibilityState === "hidden") {
+        if (this.state.mode === "playing") this.handlePause();
+        return;
+      }
+
+      if (this.state.mode === "paused") this.pauseButton.focus();
     }
 
     updateGamePanel() {
