@@ -304,6 +304,7 @@
       ctx.translate(shakeOffset, shakeOffsetY);
       if (state.level.number === 2) {
         this.drawFinalCollapseScene(ctx, w, h, state);
+        this.drawDamageVignette(ctx, w, h, state.healthDamageTimer);
         ctx.restore();
         return;
       }
@@ -326,7 +327,20 @@
       this.drawCollapseEffects(ctx, w, h, state);
       this.drawFog(ctx, w, h, elapsed);
       this.drawMotes(ctx, elapsed);
+      this.drawDamageVignette(ctx, w, h, state.healthDamageTimer);
       ctx.restore();
+    }
+
+    drawDamageVignette(ctx, w, h, damageTimer) {
+      if (damageTimer <= 0) return;
+      const intensity = Math.min(1, damageTimer / 0.48);
+      const radius = Math.max(w, h) * 0.78;
+      const vignette = ctx.createRadialGradient(w / 2, h / 2, radius * 0.2, w / 2, h / 2, radius);
+      vignette.addColorStop(0, "rgba(110, 17, 15, 0)");
+      vignette.addColorStop(0.58, `rgba(145, 28, 22, ${0.035 * intensity})`);
+      vignette.addColorStop(1, `rgba(145, 28, 22, ${0.34 * intensity})`);
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, w, h);
     }
 
     drawFinalCollapseScene(ctx, w, h, state) {
@@ -971,13 +985,24 @@
         const baseY = h * y;
         const height = h * size;
         const glowRadius = height * 2.5;
-        const pulse = 0.88 + Math.sin(elapsed * 2.2 + index) * 0.12;
+        const pulse = 0.78 + Math.sin(elapsed * 2.7 + index) * 0.22;
         const glow = ctx.createRadialGradient(cx, baseY - height * 0.45, 0, cx, baseY - height * 0.45, glowRadius);
-        glow.addColorStop(0, `rgba(173, 235, 137, ${0.22 * pulse})`);
-        glow.addColorStop(0.38, "rgba(92, 176, 120, 0.1)");
+        glow.addColorStop(0, `rgba(173, 235, 137, ${0.28 * pulse})`);
+        glow.addColorStop(0.38, `rgba(92, 176, 120, ${0.13 * pulse})`);
         glow.addColorStop(1, "rgba(51, 117, 81, 0)");
         ctx.fillStyle = glow;
         ctx.fillRect(cx - glowRadius, baseY - glowRadius, glowRadius * 2, glowRadius * 2);
+
+        const glintX = cx + Math.sin(elapsed * 1.8 + index * 2) * height * 0.46;
+        const glintY = baseY - height * (0.46 + Math.cos(elapsed * 1.4 + index) * 0.12);
+        ctx.save();
+        ctx.shadowColor = "#dcffc0";
+        ctx.shadowBlur = height * 0.16;
+        ctx.fillStyle = `rgba(231, 255, 202, ${0.42 + pulse * 0.42})`;
+        ctx.beginPath();
+        ctx.arc(glintX, glintY, Math.max(1, height * 0.018), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
 
         const shards = [
           [-0.28, 0.34, 0.32, 0.74],
@@ -1706,8 +1731,9 @@
 
       const lampX = x + player.facing * 6 * scale;
       const lampY = y - 71 * scale;
-      const beam = ctx.createRadialGradient(lampX, lampY, 0, lampX, lampY, h * 0.42);
-      beam.addColorStop(0, "rgba(213, 237, 150, 0.2)");
+      const lampFlicker = 0.91 + Math.sin(elapsed * 8 + x * 0.03) * 0.07;
+      const beam = ctx.createRadialGradient(lampX, lampY, 0, lampX, lampY, h * 0.42 * lampFlicker);
+      beam.addColorStop(0, `rgba(213, 237, 150, ${0.23 * lampFlicker})`);
       beam.addColorStop(1, "rgba(213, 237, 150, 0)");
       ctx.fillStyle = beam;
       ctx.beginPath();
@@ -1848,6 +1874,8 @@
       this.controlsBackButton = document.getElementById("controls-back-button");
       this.soundToggle = document.getElementById("sound-toggle");
       this.soundToggleLabel = document.getElementById("sound-toggle-label");
+      this.soundVolume = document.getElementById("sound-volume");
+      this.soundVolumeValue = document.getElementById("sound-volume-value");
       this.pauseButton = document.getElementById("pause-button");
       this.returnButton = document.getElementById("return-button");
       this.restartButton = document.getElementById("restart-button");
@@ -1880,9 +1908,15 @@
       this.renderer = new CaveRenderer(this.canvas);
       this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       this.soundEnabled = true;
+      this.volume = Number(this.soundVolume.value) / 100;
       this.menuReturnFocus = null;
       this.audioContext = null;
-      this.timerAudioUnavailableWarned = false;
+      this.masterGain = null;
+      this.audioUnavailable = false;
+      this.audioUnavailableWarned = false;
+      this.ambientNodes = [];
+      this.ambientSources = [];
+      this.footstepTimer = 0;
       this.state = {
         mode: "title",
         elapsed: 0,
@@ -1921,6 +1955,7 @@
       this.handleControls = this.handleControls.bind(this);
       this.handleMenuBack = this.handleMenuBack.bind(this);
       this.handleSoundToggle = this.handleSoundToggle.bind(this);
+      this.handleVolumeChange = this.handleVolumeChange.bind(this);
       this.handleContinueLevel2 = this.handleContinueLevel2.bind(this);
       this.handlePause = this.handlePause.bind(this);
       this.handleReturn = this.handleReturn.bind(this);
@@ -1946,6 +1981,7 @@
             this.instructionsBackButton.addEventListener("click", this.handleMenuBack);
             this.controlsBackButton.addEventListener("click", this.handleMenuBack);
             this.soundToggle.addEventListener("click", this.handleSoundToggle);
+            this.soundVolume.addEventListener("input", this.handleVolumeChange);
             this.continueLevel2Button.addEventListener("click", this.handleContinueLevel2);
             this.pauseButton.addEventListener("click", this.handlePause);
             this.returnButton.addEventListener("click", this.handleReturn);
@@ -2000,7 +2036,23 @@
       this.soundToggle.setAttribute("aria-pressed", String(this.soundEnabled));
       this.soundToggle.dataset.enabled = String(this.soundEnabled);
       this.soundToggleLabel.textContent = `SOUND EFFECTS: ${this.soundEnabled ? "ON" : "OFF"}`;
-      if (this.soundEnabled && this.state.level.number === 2) this.ensureAudioContext();
+      if (this.soundEnabled) {
+        this.ensureAudioContext();
+        this.updateMasterGain();
+        this.startCaveAmbience();
+      } else {
+        this.stopCaveAmbience();
+        this.updateMasterGain();
+      }
+    }
+
+    handleVolumeChange() {
+      const percent = Number(this.soundVolume.value);
+      this.volume = percent / 100;
+      this.soundVolumeValue.value = `${percent}%`;
+      this.soundVolumeValue.textContent = `${percent}%`;
+      if (this.soundEnabled) this.ensureAudioContext();
+      this.updateMasterGain();
     }
 
     startLoop() {
@@ -2068,6 +2120,7 @@
         if (player.grounded && player.damageTimer === 0) {
           player.vy = -1.02;
           player.grounded = false;
+          this.playJumpSound();
         }
         this.state.input.jumpQueued = false;
       }
@@ -2165,6 +2218,7 @@
         player.transition = Math.min(1, player.transition + delta * 8);
       }
 
+      this.updateFootsteps(player, delta);
       this.updateCollapseHazards(player, delta);
       if (this.state.level.gameOver) return;
       this.checkLevelProgress(player);
@@ -2196,12 +2250,28 @@
       if (timeRemaining === 0) this.triggerChallengeTimeout();
     }
 
+    updateFootsteps(player, delta) {
+      if (!player.grounded || !player.moving || player.damageTimer > 0) {
+        this.footstepTimer = 0;
+        return;
+      }
+
+      this.footstepTimer -= delta;
+      if (this.footstepTimer <= 0) {
+        const running = Math.abs(player.vx) > 0.46;
+        this.playFootstepSound(running);
+        this.footstepTimer = running ? 0.29 : 0.42;
+      }
+    }
+
     triggerChallengeTimeout() {
       const state = this.state;
       if (state.level.gameOver || state.level.complete || state.mode !== "playing") return;
       state.level.gameOver = true;
       state.level.gameOverReason = "time";
       state.mode = "gameover";
+      this.stopCaveAmbience();
+      this.playGameOverSound();
       state.player.vx = 0;
       state.player.vy = 0;
       state.player.grounded = true;
@@ -2241,13 +2311,7 @@
     playTimerWarningSound(critical) {
       if (!this.soundEnabled) return;
       const context = this.ensureAudioContext();
-      if (!context) {
-        if (!this.timerAudioUnavailableWarned) {
-          console.warn("Timer warning sounds are unavailable in this browser.");
-          this.timerAudioUnavailableWarned = true;
-        }
-        return;
-      }
+      if (!context) return;
 
       const startTime = context.currentTime;
       const duration = critical ? 0.1 : 0.16;
@@ -2260,7 +2324,7 @@
       gain.gain.exponentialRampToValueAtTime(0.055, startTime + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
       oscillator.connect(gain);
-      gain.connect(context.destination);
+      gain.connect(this.masterGain || context.destination);
       oscillator.start(startTime);
       oscillator.stop(startTime + duration);
     }
@@ -2327,6 +2391,7 @@
               duration: 0.5,
               intensity: 1.35
             });
+            this.playRockImpactSound();
             this.spawnCollapseDebris({
               x: platform[0] + platform[2] * 0.5,
               impactY,
@@ -2445,6 +2510,8 @@
       player.health = Math.max(0, player.health - 1);
       player.damageTimer = 0.62;
       this.state.healthDamageTimer = 0.48;
+      this.state.collapseShake = Math.max(this.state.collapseShake, 0.14);
+      this.playDamageSound();
       player.previousAnimation = player.animation;
       player.previousAnimationTime = player.animationTime;
       player.animation = "damage";
@@ -2455,6 +2522,8 @@
         this.state.level.gameOver = true;
         this.state.level.gameOverReason = "health";
         this.state.mode = "gameover";
+        this.stopCaveAmbience();
+        this.playGameOverSound();
         player.invulnerability = 0;
         player.vx = 0;
         player.vy = 0;
@@ -2526,6 +2595,7 @@
           if (rock.timer <= 0) {
             rock.phase = "falling";
             rock.y = zone.ceilingY;
+            this.playRockfallSound();
           }
           return;
         }
@@ -2550,6 +2620,7 @@
               duration: state.level.number === 2 ? 0.55 : 0.42,
               intensity: state.level.number === 2 ? 1.35 : 1
             });
+            this.playRockImpactSound();
             this.spawnCollapseDebris(zone);
           }
           return;
@@ -2669,6 +2740,8 @@
 
       this.state.level.complete = true;
       this.state.mode = "completed";
+      this.stopCaveAmbience();
+      this.playVictorySound();
       this.updateChallengeTimerHud();
       this.resetCollapseState();
       player.vx = 0;
@@ -2809,6 +2882,7 @@
     }
 
     startLevel(levelNumber = 1, resetProgress = false, health = MAX_HEALTH) {
+      this.stopCaveAmbience();
       if (resetProgress) {
         this.state.score = 0;
         this.state.inventory = createInventory();
@@ -2820,7 +2894,6 @@
       const world = this.getWorld();
       this.state.mode = "playing";
       this.state.elapsed = 0;
-      if (levelNumber === 2 && this.soundEnabled) this.ensureAudioContext();
       this.state.level.complete = false;
       this.state.level.gameOver = false;
       this.state.level.gameOverReason = null;
@@ -2844,6 +2917,8 @@
       );
       this.updateGamePanel();
       this.render();
+      this.footstepTimer = 0;
+      this.startCaveAmbience();
       this.startLoop();
       this.pauseButton.focus();
     }
@@ -2852,9 +2927,11 @@
       if (this.state.mode === "playing") {
         this.state.mode = "paused";
         this.clearInput();
+        this.stopCaveAmbience();
         this.stopLoop();
       } else if (this.state.mode === "paused") {
         this.state.mode = "playing";
+        this.startCaveAmbience();
         this.startLoop();
       } else {
         return;
@@ -2899,6 +2976,7 @@
     }
 
     handleReturn() {
+      this.stopCaveAmbience();
       this.state.mode = "title";
       this.state.collectionEffect = null;
       this.instructionsView.hidden = true;
@@ -3010,31 +3088,208 @@
       this.playCollectionSound();
     }
 
+    reportAudioUnavailable(error) {
+      if (this.audioUnavailableWarned) return;
+      this.audioUnavailableWarned = true;
+      console.warn(
+        "Web Audio is unavailable; gameplay will continue without sound.",
+        error || "The Web Audio API is not supported."
+      );
+    }
+
     ensureAudioContext() {
+      if (!this.soundEnabled || this.audioUnavailable) return null;
       const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextConstructor) return null;
-      if (!this.audioContext) {
-        try {
-          this.audioContext = new AudioContextConstructor();
-        } catch (error) {
-          console.warn("Unable to initialize game audio:", error);
-          return null;
-        }
+      if (!AudioContextConstructor) {
+        this.audioUnavailable = true;
+        this.reportAudioUnavailable();
+        return null;
       }
+
+      try {
+        if (!this.audioContext) this.audioContext = new AudioContextConstructor();
+        if (!this.masterGain) {
+          this.masterGain = this.audioContext.createGain();
+          this.masterGain.connect(this.audioContext.destination);
+        }
+      } catch (error) {
+        this.audioUnavailable = true;
+        this.audioContext = null;
+        this.masterGain = null;
+        this.reportAudioUnavailable(error);
+        return null;
+      }
+
       const context = this.audioContext;
+      this.updateMasterGain();
       if (context.state === "suspended") {
         context.resume().catch((error) => console.warn("Unable to resume game audio:", error));
       }
       return context;
     }
 
+    updateMasterGain() {
+      if (!this.audioContext || !this.masterGain) return;
+      const target = this.soundEnabled ? this.volume : 0;
+      const now = this.audioContext.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(target, now, 0.025);
+    }
+
+    startCaveAmbience() {
+      if (!this.soundEnabled || this.state.mode !== "playing" || this.ambientNodes.length) return;
+      const context = this.ensureAudioContext();
+      if (!context || !this.masterGain) return;
+
+      const nodes = [];
+      const sources = [];
+      try {
+        const lowDrone = context.createOscillator();
+        const lowDroneGain = context.createGain();
+        lowDrone.type = "sine";
+        lowDrone.frequency.value = 47;
+        lowDroneGain.gain.value = 0.035;
+        lowDrone.connect(lowDroneGain);
+        lowDroneGain.connect(this.masterGain);
+        nodes.push(lowDrone, lowDroneGain);
+
+        const upperDrone = context.createOscillator();
+        const upperDroneGain = context.createGain();
+        upperDrone.type = "triangle";
+        upperDrone.frequency.value = 54.5;
+        upperDroneGain.gain.value = 0.012;
+        upperDrone.connect(upperDroneGain);
+        upperDroneGain.connect(this.masterGain);
+        nodes.push(upperDrone, upperDroneGain);
+
+        const noiseBuffer = context.createBuffer(1, context.sampleRate * 3, context.sampleRate);
+        const noiseData = noiseBuffer.getChannelData(0);
+        for (let index = 0; index < noiseData.length; index += 1) {
+          noiseData[index] = Math.random() * 2 - 1;
+        }
+        const wind = context.createBufferSource();
+        const windFilter = context.createBiquadFilter();
+        const windGain = context.createGain();
+        wind.buffer = noiseBuffer;
+        wind.loop = true;
+        windFilter.type = "lowpass";
+        windFilter.frequency.value = 230;
+        windFilter.Q.value = 0.65;
+        windGain.gain.value = 0.045;
+        wind.connect(windFilter);
+        windFilter.connect(windGain);
+        windGain.connect(this.masterGain);
+        nodes.push(wind, windFilter, windGain);
+
+        this.ambientNodes = nodes;
+        this.ambientSources = sources;
+        lowDrone.start();
+        sources.push(lowDrone);
+        upperDrone.start();
+        sources.push(upperDrone);
+        wind.start();
+        sources.push(wind);
+      } catch (error) {
+        this.ambientNodes = nodes;
+        this.ambientSources = sources;
+        this.stopCaveAmbience();
+        this.audioUnavailable = true;
+        this.reportAudioUnavailable(error);
+      }
+    }
+
+    stopCaveAmbience() {
+      this.ambientSources.forEach((source) => source.stop());
+      this.ambientNodes.forEach((node) => node.disconnect());
+      this.ambientSources = [];
+      this.ambientNodes = [];
+    }
+
+    playNoiseBurst(duration, cutoff, amplitude) {
+      if (!this.soundEnabled) return;
+      const context = this.ensureAudioContext();
+      if (!context) return;
+      const startTime = context.currentTime;
+      const length = Math.max(1, Math.floor(context.sampleRate * duration));
+      const buffer = context.createBuffer(1, length, context.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let index = 0; index < data.length; index += 1) {
+        data[index] = (Math.random() * 2 - 1) * (1 - index / data.length);
+      }
+      const source = context.createBufferSource();
+      const filter = context.createBiquadFilter();
+      const gain = context.createGain();
+      source.buffer = buffer;
+      filter.type = "lowpass";
+      filter.frequency.value = cutoff;
+      filter.Q.value = 0.7;
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(amplitude, startTime + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain || context.destination);
+      source.start(startTime);
+      source.stop(startTime + duration);
+    }
+
+    playTone(frequency, endFrequency, duration, amplitude, type = "sine", offset = 0) {
+      if (!this.soundEnabled) return;
+      const context = this.ensureAudioContext();
+      if (!context) return;
+      const startTime = context.currentTime + offset;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, startTime);
+      oscillator.frequency.exponentialRampToValueAtTime(endFrequency, startTime + duration);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(amplitude, startTime + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+      oscillator.connect(gain);
+      gain.connect(this.masterGain || context.destination);
+      oscillator.start(startTime);
+      oscillator.stop(startTime + duration);
+    }
+
+    playFootstepSound(running) {
+      this.playNoiseBurst(running ? 0.075 : 0.065, running ? 360 : 270, running ? 0.038 : 0.03);
+    }
+
+    playJumpSound() {
+      this.playTone(260, 440, 0.16, 0.055, "triangle");
+    }
+
+    playRockfallSound() {
+      this.playNoiseBurst(0.32, 190, 0.075);
+      this.playTone(150, 64, 0.34, 0.052, "sawtooth");
+    }
+
+    playRockImpactSound() {
+      this.playNoiseBurst(0.24, 155, 0.082);
+      this.playTone(90, 43, 0.2, 0.048, "sine");
+    }
+
+    playDamageSound() {
+      this.playNoiseBurst(0.11, 720, 0.052);
+      this.playTone(220, 92, 0.24, 0.062, "sawtooth");
+    }
+
+    playVictorySound() {
+      this.playTone(523, 523, 0.2, 0.045, "triangle");
+      this.playTone(659, 659, 0.2, 0.045, "triangle", 0.14);
+      this.playTone(784, 1047, 0.42, 0.06, "triangle", 0.28);
+    }
+
+    playGameOverSound() {
+      this.playTone(240, 196, 0.3, 0.06, "triangle");
+      this.playTone(164, 82, 0.58, 0.07, "sawtooth", 0.22);
+    }
+
     playCollectionSound() {
       if (!this.soundEnabled) return;
       const context = this.ensureAudioContext();
-      if (!context) {
-        console.warn("Collection sound effects are unavailable in this browser.");
-        return;
-      }
+      if (!context) return;
 
       const startTime = context.currentTime;
       const oscillator = context.createOscillator();
@@ -3046,7 +3301,7 @@
       gain.gain.exponentialRampToValueAtTime(0.12, startTime + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.23);
       oscillator.connect(gain);
-      gain.connect(context.destination);
+      gain.connect(this.masterGain || context.destination);
       oscillator.start(startTime);
       oscillator.stop(startTime + 0.24);
     }
