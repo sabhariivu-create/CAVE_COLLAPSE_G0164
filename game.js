@@ -6,6 +6,7 @@
     { progress: 68, label: "Lighting the way", note: "Waking the lantern..." },
     { progress: 100, label: "Ready to descend", note: "All systems are online." }
   ];
+  const MAX_HEALTH = 3;
 
   const CAVE_WORLD = {
     floorY: 0.84,
@@ -46,13 +47,29 @@
       { id: "torch", name: "Torch", x: 0.18, y: 0.84, radiusX: 0.075, radiusY: 0.13, color: "#f4a64d" },
       { id: "rope", name: "Rope", x: 0.5, y: 0.57, radiusX: 0.08, radiusY: 0.14, color: "#c5a475" },
       { id: "pickaxe", name: "Pickaxe", x: 0.85, y: 0.84, radiusX: 0.075, radiusY: 0.13, color: "#b9d1c8" }
+    ],
+    collapseZones: [
+      { x: 0.38, ceilingY: 0.13, impactY: 0.7, radiusX: 0.023, radiusY: 0.026, triggerRadius: 0.17, triggerHeight: 0.12, warningDuration: 1.25, fallSpeed: 1.25, cooldown: 5.2 },
+      { x: 0.66, ceilingY: 0.1, impactY: 0.45, radiusX: 0.022, radiusY: 0.024, triggerRadius: 0.15, triggerHeight: 0.19, warningDuration: 1.05, fallSpeed: 1.5, cooldown: 4.4 },
+      { x: 0.84, ceilingY: 0.11, impactY: 0.56, radiusX: 0.024, radiusY: 0.026, triggerRadius: 0.14, triggerHeight: 0.18, warningDuration: 0.95, fallSpeed: 1.65, cooldown: 3.8 }
     ]
   };
+
+  function createCollapseRocks() {
+    return CAVE_WORLD.collapseZones.map((zone) => ({
+      zone,
+      phase: "idle",
+      timer: 0,
+      cooldown: 0,
+      y: zone.ceilingY
+    }));
+  }
 
   function createPlayer(start = CAVE_WORLD.start) {
     return {
       x: start.x,
       y: start.y,
+      health: MAX_HEALTH,
       vx: 0,
       vy: 0,
       grounded: true,
@@ -141,6 +158,11 @@
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
 
+      const shakeOffset = state.collapseShake > 0
+        ? Math.sin((0.28 - state.collapseShake) * 95) * state.collapseShake * 18
+        : 0;
+      ctx.save();
+      ctx.translate(shakeOffset, 0);
       this.drawDepthLayers(ctx, w, h);
       this.drawCaveWalls(ctx, w, h);
       this.drawStalactites(ctx, w, h);
@@ -152,11 +174,14 @@
       this.drawCrystals(ctx, w, h, elapsed);
       this.drawTorches(ctx, w, h, elapsed);
       this.drawLevelFeatures(ctx, w, h, state);
+      this.drawCollapseHazards(ctx, w, h, state);
       this.drawCollectibles(ctx, w, h, state);
       this.drawExplorer(ctx, w, h, state.player, elapsed);
       this.drawCollectionEffect(ctx, w, h, state.collectionEffect);
+      this.drawCollapseEffects(ctx, w, h, state);
       this.drawFog(ctx, w, h, elapsed);
       this.drawMotes(ctx, elapsed);
+      ctx.restore();
     }
 
     drawDepthLayers(ctx, w, h) {
@@ -778,6 +803,136 @@
       ctx.restore();
     }
 
+    drawCollapseHazards(ctx, w, h, state) {
+      state.collapseRocks.forEach((rock) => {
+        const zone = rock.zone;
+        const x = w * zone.x;
+        const surfaceY = h * zone.impactY;
+
+        if (rock.phase === "warning") {
+          const warningProgress = zone.warningDuration - rock.timer;
+          const pulse = 0.5 + Math.sin(warningProgress * 18) * 0.5;
+          const radius = w * zone.radiusX * 1.8;
+          const glow = ctx.createRadialGradient(x, surfaceY, 0, x, surfaceY, radius * 2.4);
+          glow.addColorStop(0, `rgba(242, 106, 69, ${0.14 + pulse * 0.12})`);
+          glow.addColorStop(1, "rgba(242, 106, 69, 0)");
+          ctx.fillStyle = glow;
+          ctx.fillRect(x - radius * 2.4, surfaceY - h * 0.055, radius * 4.8, h * 0.11);
+
+          ctx.strokeStyle = `rgba(255, 143, 93, ${0.42 + pulse * 0.5})`;
+          ctx.lineWidth = Math.max(1.5, w * 0.0015);
+          ctx.beginPath();
+          ctx.ellipse(x, surfaceY, radius, h * 0.014, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x, surfaceY - h * 0.035);
+          ctx.lineTo(x - w * 0.009, surfaceY - h * 0.019);
+          ctx.lineTo(x + w * 0.009, surfaceY - h * 0.019);
+          ctx.closePath();
+          ctx.fillStyle = `rgba(255, 151, 98, ${0.62 + pulse * 0.35})`;
+          ctx.fill();
+
+          ctx.strokeStyle = `rgba(195, 164, 119, ${0.45 + pulse * 0.4})`;
+          ctx.lineWidth = Math.max(1, w * 0.001);
+          ctx.beginPath();
+          ctx.moveTo(x - w * 0.018, h * zone.ceilingY);
+          ctx.lineTo(x - w * 0.006, h * (zone.ceilingY + 0.015));
+          ctx.lineTo(x + w * 0.002, h * (zone.ceilingY + 0.009));
+          ctx.lineTo(x + w * 0.016, h * (zone.ceilingY + 0.024));
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffd1a2";
+          ctx.font = `${Math.max(8, h * 0.011)}px Consolas, "Courier New", monospace`;
+          ctx.textAlign = "center";
+          ctx.fillText("ROCKFALL", x, surfaceY - h * 0.046);
+        } else if (rock.phase === "falling" || rock.phase === "impact") {
+          this.drawCollapseRock(ctx, w, h, rock);
+        }
+      });
+    }
+
+    drawCollapseRock(ctx, w, h, rock) {
+      const zone = rock.zone;
+      const x = w * zone.x;
+      const radiusX = w * zone.radiusX;
+      const radiusY = h * zone.radiusY;
+      const centerY = h * rock.y + radiusY;
+      const shade = rock.phase === "impact";
+      const stone = ctx.createLinearGradient(x - radiusX, centerY - radiusY, x + radiusX, centerY + radiusY);
+      stone.addColorStop(0, shade ? "#756e5e" : "#aaa18c");
+      stone.addColorStop(0.52, shade ? "#4c5043" : "#74796a");
+      stone.addColorStop(1, "#343c34");
+
+      ctx.save();
+      ctx.translate(x, centerY);
+      ctx.beginPath();
+      ctx.moveTo(-radiusX * 0.78, -radiusY * 0.48);
+      ctx.lineTo(-radiusX * 0.22, -radiusY);
+      ctx.lineTo(radiusX * 0.46, -radiusY * 0.84);
+      ctx.lineTo(radiusX, -radiusY * 0.1);
+      ctx.lineTo(radiusX * 0.62, radiusY * 0.64);
+      ctx.lineTo(-radiusX * 0.04, radiusY);
+      ctx.lineTo(-radiusX * 0.88, radiusY * 0.48);
+      ctx.closePath();
+      ctx.fillStyle = stone;
+      ctx.fill();
+      ctx.strokeStyle = "#293029";
+      ctx.lineWidth = Math.max(1.5, w * 0.0018);
+      ctx.stroke();
+
+      ctx.strokeStyle = shade ? "rgba(34, 39, 32, 0.8)" : "rgba(224, 214, 188, 0.48)";
+      ctx.lineWidth = Math.max(1, w * 0.001);
+      ctx.beginPath();
+      ctx.moveTo(-radiusX * 0.22, -radiusY * 0.68);
+      ctx.lineTo(radiusX * 0.08, -radiusY * 0.08);
+      ctx.lineTo(-radiusX * 0.16, radiusY * 0.48);
+      ctx.moveTo(radiusX * 0.34, -radiusY * 0.62);
+      ctx.lineTo(radiusX * 0.12, -radiusY * 0.08);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawCollapseEffects(ctx, w, h, state) {
+      state.collapseImpacts.forEach((impact) => {
+        const progress = Math.min(1, impact.elapsed / 0.42);
+        const x = w * impact.x;
+        const y = h * impact.y;
+        const radiusX = w * (0.012 + progress * 0.035);
+        const radiusY = h * (0.006 + progress * 0.012);
+        ctx.save();
+        ctx.globalAlpha = (1 - progress) * 0.42;
+        ctx.fillStyle = "#c6b99b";
+        ctx.beginPath();
+        ctx.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = (1 - progress) * 0.62;
+        ctx.strokeStyle = "#e7c999";
+        ctx.lineWidth = Math.max(1, w * 0.0014);
+        ctx.beginPath();
+        ctx.ellipse(x, y, radiusX * 0.62, radiusY * 0.62, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      state.debrisParticles.forEach((particle) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.ellipse(
+          w * particle.x,
+          h * particle.y,
+          w * particle.radiusX,
+          h * particle.radiusY,
+          particle.rotation,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
     drawFog(ctx, w, h, elapsed) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
@@ -944,6 +1099,7 @@
       ctx.closePath();
       ctx.fill();
 
+      if (player.invulnerability > 0 && Math.floor(player.invulnerability * 12) % 2 === 0) return;
       ctx.save();
       ctx.translate(x + pose.shake * scale, y - pose.bob);
       ctx.scale(scale * player.facing, scale);
@@ -1069,6 +1225,8 @@
       this.gameMessage = document.getElementById("game-message");
       this.levelObjective = document.getElementById("level-objective");
       this.toolProgress = document.getElementById("tool-progress");
+      this.healthMeter = document.getElementById("health-meter");
+      this.healthCount = document.getElementById("health-count");
       this.errorMessage = document.getElementById("error-message");
       this.renderer = new CaveRenderer(this.canvas);
       this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1080,7 +1238,12 @@
         input: { keys: new Set(), jumpQueued: false },
         level: { checkpointIndex: 0, complete: false },
         inventory: { torch: false, rope: false, pickaxe: false },
-        collectionEffect: null
+        collectionEffect: null,
+        collapseRocks: createCollapseRocks(),
+        collapseImpacts: [],
+        debrisParticles: [],
+        collapseRecovery: 0,
+        collapseShake: 0
       };
       this.frameHandle = null;
       this.lastFrameTime = 0;
@@ -1265,6 +1428,7 @@
         player.transition = Math.min(1, player.transition + delta * 8);
       }
 
+      this.updateCollapseHazards(player, delta);
       this.checkLevelProgress(player);
     }
 
@@ -1294,12 +1458,147 @@
       });
     }
 
-    damagePlayer(player, hazardX) {
+    damagePlayer(player, hazardX, source = "A cave hazard") {
+      if (player.invulnerability > 0) return;
+      player.health = Math.max(0, player.health - 1);
+      if (player.health === 0) {
+        const checkpoint = CAVE_WORLD.checkpoints[this.state.level.checkpointIndex];
+        Object.assign(player, createPlayer(checkpoint));
+        player.invulnerability = 1.6;
+        this.updateHealthHud();
+        this.gameMessage.textContent = `You were rescued at ${checkpoint.label.toLowerCase()}. Health restored.`;
+        return;
+      }
+
       player.damageTimer = 0.62;
       player.invulnerability = 1.1;
       player.vx = player.x < hazardX ? -0.2 : 0.2;
       player.vy = -0.3;
       player.grounded = false;
+      this.updateHealthHud();
+      this.gameMessage.textContent = `${source} hit you. Health ${player.health}/${MAX_HEALTH}.`;
+    }
+
+    updateCollapseHazards(player, delta) {
+      const state = this.state;
+      state.collapseRecovery = Math.max(0, state.collapseRecovery - delta);
+      state.collapseShake = Math.max(0, state.collapseShake - delta);
+      state.collapseImpacts.forEach((impact) => {
+        impact.elapsed += delta;
+      });
+      state.collapseImpacts = state.collapseImpacts.filter((impact) => impact.elapsed < 0.42);
+
+      state.debrisParticles.forEach((particle) => {
+        particle.life -= delta;
+        particle.vy += 0.85 * delta;
+        particle.x += particle.vx * delta;
+        particle.y += particle.vy * delta;
+      });
+      state.debrisParticles = state.debrisParticles.filter((particle) => particle.life > 0);
+
+      let activeCollapse = state.collapseRocks.some((rock) => rock.phase !== "idle");
+      state.collapseRocks.forEach((rock) => {
+        const zone = rock.zone;
+        if (rock.phase === "idle") {
+          rock.cooldown = Math.max(0, rock.cooldown - delta);
+          if (
+            !activeCollapse &&
+            state.collapseRecovery === 0 &&
+            rock.cooldown === 0 &&
+            Math.abs(player.x - zone.x) <= zone.triggerRadius &&
+            Math.abs(player.y - zone.impactY) <= zone.triggerHeight
+          ) {
+            activeCollapse = true;
+            rock.phase = "warning";
+            rock.timer = zone.warningDuration;
+            this.gameMessage.textContent = "Ceiling warning! Move clear of the glowing rockfall marker.";
+          }
+          return;
+        }
+
+        if (rock.phase === "warning") {
+          rock.timer -= delta;
+          if (rock.timer <= 0) {
+            rock.phase = "falling";
+            rock.y = zone.ceilingY;
+          }
+          return;
+        }
+
+        if (rock.phase === "falling") {
+          rock.y = Math.min(
+            zone.impactY - zone.radiusY * 2,
+            rock.y + zone.fallSpeed * delta
+          );
+          if (player.invulnerability === 0 && this.fallingRockTouchesPlayer(player, rock)) {
+            this.damagePlayer(player, zone.x, "A falling rock");
+          }
+          if (rock.y + zone.radiusY * 2 >= zone.impactY) {
+            rock.phase = "impact";
+            rock.timer = 0.42;
+            state.collapseRecovery = 1;
+            state.collapseShake = 0.28;
+            state.collapseImpacts.push({ x: zone.x, y: zone.impactY, elapsed: 0 });
+            this.spawnCollapseDebris(zone);
+          }
+          return;
+        }
+
+        if (rock.phase === "impact") {
+          rock.timer -= delta;
+          if (rock.timer <= 0) {
+            rock.phase = "idle";
+            rock.cooldown = zone.cooldown;
+            rock.y = zone.ceilingY;
+          }
+        }
+      });
+    }
+
+    fallingRockTouchesPlayer(player, rock) {
+      const zone = rock.zone;
+      const playerLeft = player.x - CAVE_WORLD.playerHalfWidth;
+      const playerRight = player.x + CAVE_WORLD.playerHalfWidth;
+      const playerTop = player.y - CAVE_WORLD.playerHeight;
+      const rockLeft = zone.x - zone.radiusX;
+      const rockRight = zone.x + zone.radiusX;
+      const rockTop = rock.y;
+      const rockBottom = rock.y + zone.radiusY * 2;
+      return playerLeft < rockRight &&
+        playerRight > rockLeft &&
+        playerTop < rockBottom &&
+        player.y > rockTop;
+    }
+
+    spawnCollapseDebris(zone) {
+      const colors = ["#c4b89d", "#8d8776", "#6c7265", "#e0d0ae"];
+      for (let index = 0; index < 14; index += 1) {
+        const dust = index % 3 === 0;
+        const life = dust ? 0.5 : 0.68;
+        this.state.debrisParticles.push({
+          x: zone.x,
+          y: zone.impactY - zone.radiusY,
+          vx: (Math.random() - 0.5) * 0.75,
+          vy: -(0.12 + Math.random() * 0.38),
+          life,
+          maxLife: life,
+          radiusX: dust ? 0.007 : 0.0035,
+          radiusY: dust ? 0.005 : 0.003,
+          rotation: Math.random() * Math.PI,
+          color: colors[index % colors.length]
+        });
+      }
+      if (this.state.debrisParticles.length > 56) {
+        this.state.debrisParticles.splice(0, this.state.debrisParticles.length - 56);
+      }
+    }
+
+    resetCollapseState() {
+      this.state.collapseRocks = createCollapseRocks();
+      this.state.collapseImpacts = [];
+      this.state.debrisParticles = [];
+      this.state.collapseRecovery = 0;
+      this.state.collapseShake = 0;
     }
 
     checkLevelProgress(player) {
@@ -1333,6 +1632,7 @@
     completeLevel() {
       if (this.state.level.complete) return;
       this.state.level.complete = true;
+      this.resetCollapseState();
       const player = this.state.player;
       player.vx = 0;
       player.vy = 0;
@@ -1373,6 +1673,15 @@
       this.updateLevelObjective();
     }
 
+    updateHealthHud() {
+      const health = this.state.player.health;
+      this.healthCount.textContent = `${health} / ${MAX_HEALTH}`;
+      this.healthMeter.setAttribute("aria-label", `Health ${health} of ${MAX_HEALTH}`);
+      this.healthMeter.querySelectorAll(".health-segment").forEach((segment, index) => {
+        segment.dataset.active = String(index < health);
+      });
+    }
+
     render() {
       this.renderer.draw(this.state);
     }
@@ -1387,11 +1696,12 @@
       this.state.elapsed = 0;
       this.state.level.complete = false;
       this.state.collectionEffect = null;
+      this.resetCollapseState();
       this.state.player = createPlayer(CAVE_WORLD.checkpoints[this.state.level.checkpointIndex]);
       this.clearInput();
       this.startupScreen.hidden = true;
       this.gameScreen.hidden = false;
-      this.canvas.setAttribute("aria-label", "Cave Escape level with survival tools, platforms, checkpoints, and an exit door");
+      this.canvas.setAttribute("aria-label", "Cave Escape level with survival tools, falling rocks, platforms, checkpoints, and an exit door");
       this.updateGamePanel();
       this.render();
       this.startLoop();
@@ -1422,11 +1732,12 @@
         ? "Escape complete."
         : paused ? "Descent paused." : "CAVE ESCAPE";
       this.updateInventoryHud();
+      this.updateHealthHud();
       this.gameMessage.textContent = completed
         ? "You found the way out. Return to the title to play again."
         : paused
           ? "Take a breath. Resume when you are ready."
-          : "A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause.";
+          : "A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause. Watch for warning markers.";
       this.pauseButton.textContent = paused ? "RESUME DESCENT" : "PAUSE DESCENT";
       this.pauseButton.disabled = completed;
     }
@@ -1434,6 +1745,7 @@
     handleReturn() {
       this.state.mode = "title";
       this.state.collectionEffect = null;
+      this.resetCollapseState();
       this.clearInput();
       this.stopLoop();
       this.gameScreen.hidden = true;

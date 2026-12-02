@@ -79,7 +79,16 @@
               </li>
             </ul>
           </div>
-          <p class="game-controls" id="game-message">A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause.</p>
+          <div class="health-hud">
+            <span class="health-label">HEALTH</span>
+            <div class="health-meter" id="health-meter" role="img" aria-label="Health 3 of 3">
+              <span class="health-segment" data-active="true"></span>
+              <span class="health-segment" data-active="true"></span>
+              <span class="health-segment" data-active="true"></span>
+            </div>
+            <span class="health-count" id="health-count" aria-live="polite">3 / 3</span>
+          </div>
+          <p class="game-controls" id="game-message">A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause. Watch for warning markers.</p>
           <button class="secondary-button" id="pause-button" type="button">PAUSE DESCENT</button>
           <button class="secondary-button" id="return-button" type="button">RETURN TO TITLE</button>
         </section>

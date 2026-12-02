@@ -374,6 +374,43 @@ h1 span {
   color: var(--accent);
 }
 
+.health-hud {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: #b6bdad;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+}
+
+.health-meter {
+  display: flex;
+  gap: 3px;
+}
+
+.health-segment {
+  width: 17px;
+  height: 6px;
+  border: 1px solid rgba(233, 226, 205, 0.22);
+  border-radius: 2px;
+  background: rgba(15, 21, 17, 0.72);
+}
+
+.health-segment[data-active="true"] {
+  border-color: #df896c;
+  background: #d97155;
+  box-shadow: 0 0 7px rgba(217, 113, 85, 0.3);
+}
+
+.health-count {
+  margin-left: auto;
+  color: #e4d8c1;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
 .in-game-panel .game-controls {
   margin-top: 8px;
   font-size: 11px;
