@@ -8,28 +8,46 @@
   ];
 
   const CAVE_WORLD = {
-    floorY: 0.79,
-    minX: 0.31,
-    maxX: 0.76,
+    floorY: 0.84,
+    minX: 0.06,
+    maxX: 0.94,
+    start: { x: 0.12, y: 0.84 },
+    exit: { x: 0.925, y: 0.84, radiusX: 0.04, radiusY: 0.045 },
+    safeZones: [
+      { x: 0.06, y: 0.84, width: 0.18 },
+      { x: 0.49, y: 0.84, width: 0.13 },
+      { x: 0.77, y: 0.84, width: 0.12 },
+      { x: 0.89, y: 0.84, width: 0.05 }
+    ],
+    checkpoints: [
+      { x: 0.12, y: 0.84, label: "ENTRANCE" },
+      { x: 0.52, y: 0.84, label: "MOSS GROTTO" },
+      { x: 0.82, y: 0.84, label: "EXIT APPROACH" }
+    ],
     playerHalfWidth: 0.018,
     playerHeight: 0.105,
     platforms: [
-      [0.04, 0.69, 0.32, 0.055],
-      [0.08, 0.59, 0.16, 0.035],
-      [0.7, 0.7, 0.26, 0.06],
-      [0.79, 0.6, 0.15, 0.04]
+      [0.25, 0.7, 0.16, 0.055],
+      [0.43, 0.57, 0.16, 0.05],
+      [0.25, 0.49, 0.13, 0.045],
+      [0.62, 0.45, 0.12, 0.045],
+      [0.56, 0.68, 0.18, 0.055],
+      [0.78, 0.56, 0.12, 0.05]
     ],
-    hazards: [[0.41, 0.79, 0.022], [0.68, 0.79, 0.022]],
+    hazards: [
+      [0.33, 0.84, 0.019], [0.44, 0.84, 0.02],
+      [0.72, 0.84, 0.022]
+    ],
     interactables: [
       { x: 0.54, y: 0.47, radiusX: 0.11, radiusY: 0.14, label: "the wall torch" },
       { x: 0.72, y: 0.75, radiusX: 0.11, radiusY: 0.14, label: "the glowing crystal" }
     ]
   };
 
-  function createPlayer() {
+  function createPlayer(start = CAVE_WORLD.start) {
     return {
-      x: 0.57,
-      y: CAVE_WORLD.floorY,
+      x: start.x,
+      y: start.y,
       vx: 0,
       vy: 0,
       grounded: true,
@@ -128,6 +146,7 @@
       this.drawStalagmites(ctx, w, h);
       this.drawCrystals(ctx, w, h, elapsed);
       this.drawTorches(ctx, w, h, elapsed);
+      this.drawLevelFeatures(ctx, w, h, state);
       this.drawExplorer(ctx, w, h, state.player, elapsed);
       this.drawFog(ctx, w, h, elapsed);
       this.drawMotes(ctx, elapsed);
@@ -529,6 +548,90 @@
       });
     }
 
+    drawLevelFeatures(ctx, w, h, state) {
+      ctx.save();
+
+      CAVE_WORLD.safeZones.forEach((zone, index) => {
+        const centerX = w * (zone.x + zone.width / 2);
+        const surfaceY = h * zone.y;
+        const radiusX = w * zone.width * 0.72;
+        const glow = ctx.createRadialGradient(centerX, surfaceY, 0, centerX, surfaceY, radiusX);
+        glow.addColorStop(0, "rgba(172, 210, 117, 0.16)");
+        glow.addColorStop(0.55, "rgba(115, 160, 94, 0.09)");
+        glow.addColorStop(1, "rgba(70, 116, 72, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(centerX - radiusX, surfaceY - h * 0.06, radiusX * 2, h * 0.12);
+
+        ctx.strokeStyle = index === 1 ? "rgba(198, 226, 130, 0.3)" : "rgba(153, 191, 118, 0.2)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(centerX, surfaceY, w * zone.width * 0.4, h * 0.012, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      CAVE_WORLD.checkpoints.forEach((checkpoint, index) => {
+        const x = w * checkpoint.x;
+        const floorY = h * checkpoint.y;
+        const active = index <= state.level.checkpointIndex;
+        const pulse = 0.88 + Math.sin(state.elapsed * 2 + index) * 0.12;
+        const beaconY = floorY - h * 0.085;
+        const radius = h * (active ? 0.055 : 0.038);
+        const beacon = ctx.createRadialGradient(x, beaconY, 0, x, beaconY, radius);
+        beacon.addColorStop(0, active ? `rgba(211, 243, 107, ${0.22 * pulse})` : "rgba(159, 173, 131, 0.12)");
+        beacon.addColorStop(1, "rgba(125, 157, 89, 0)");
+        ctx.fillStyle = beacon;
+        ctx.fillRect(x - radius, beaconY - radius, radius * 2, radius * 2);
+
+        ctx.fillStyle = active ? "#b9d778" : "#68715b";
+        ctx.fillRect(x - w * 0.003, beaconY, w * 0.006, floorY - beaconY);
+        ctx.fillStyle = active ? "#d5f36b" : "#8a927a";
+        ctx.beginPath();
+        ctx.arc(x, beaconY, h * 0.012, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = active ? "#d9e8ba" : "rgba(200, 206, 185, 0.6)";
+        ctx.font = `${Math.max(8, h * 0.012)}px Consolas, "Courier New", monospace`;
+        ctx.textAlign = "center";
+        ctx.fillText(checkpoint.label, x, floorY - h * 0.13);
+      });
+
+      const exit = CAVE_WORLD.exit;
+      const exitX = w * exit.x;
+      const exitFloor = h * exit.y;
+      const doorWidth = w * 0.06;
+      const doorHeight = h * 0.17;
+      const doorTop = exitFloor - doorHeight;
+      const doorGlow = ctx.createRadialGradient(exitX, doorTop + doorHeight * 0.6, 0, exitX, doorTop + doorHeight * 0.6, w * 0.12);
+      doorGlow.addColorStop(0, state.level.complete ? "rgba(211, 243, 107, 0.3)" : "rgba(196, 177, 108, 0.18)");
+      doorGlow.addColorStop(1, "rgba(113, 132, 81, 0)");
+      ctx.fillStyle = doorGlow;
+      ctx.fillRect(exitX - w * 0.12, doorTop - h * 0.03, w * 0.24, doorHeight + h * 0.08);
+
+      ctx.fillStyle = "#182019";
+      ctx.strokeStyle = state.level.complete ? "#d5f36b" : "#a8a06a";
+      ctx.lineWidth = Math.max(2, w * 0.002);
+      ctx.beginPath();
+      ctx.moveTo(exitX - doorWidth / 2, exitFloor);
+      ctx.lineTo(exitX - doorWidth / 2, doorTop + doorHeight * 0.28);
+      ctx.quadraticCurveTo(exitX, doorTop - doorHeight * 0.12, exitX + doorWidth / 2, doorTop + doorHeight * 0.28);
+      ctx.lineTo(exitX + doorWidth / 2, exitFloor);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = state.level.complete ? "#b8d76e" : "#89966b";
+      ctx.fillRect(exitX - doorWidth * 0.31, doorTop + doorHeight * 0.4, doorWidth * 0.62, doorHeight * 0.6);
+      ctx.fillStyle = "#e8d18b";
+      ctx.beginPath();
+      ctx.arc(exitX + doorWidth * 0.19, doorTop + doorHeight * 0.72, Math.max(1.5, w * 0.002), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#d9e8ba";
+      ctx.font = `${Math.max(8, h * 0.014)}px Consolas, "Courier New", monospace`;
+      ctx.textAlign = "center";
+      ctx.fillText("EXIT", exitX, doorTop - h * 0.025);
+      ctx.restore();
+    }
+
     drawFog(ctx, w, h, elapsed) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
@@ -818,6 +921,7 @@
       this.returnButton = document.getElementById("return-button");
       this.gameHeading = document.getElementById("game-heading");
       this.gameMessage = document.getElementById("game-message");
+      this.levelObjective = document.getElementById("level-objective");
       this.errorMessage = document.getElementById("error-message");
       this.renderer = new CaveRenderer(this.canvas);
       this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -825,7 +929,8 @@
         mode: "title",
         elapsed: 0,
         player: createPlayer(),
-        input: { keys: new Set(), jumpQueued: false }
+        input: { keys: new Set(), jumpQueued: false },
+        level: { checkpointIndex: 0, complete: false }
       };
       this.frameHandle = null;
       this.lastFrameTime = 0;
@@ -891,7 +996,7 @@
 
     update(delta) {
       if (!this.reducedMotion) this.state.elapsed += delta;
-      if (this.state.mode !== "playing") return;
+      if (this.state.mode !== "playing" || this.state.level.complete) return;
 
       const player = this.state.player;
       const keys = this.state.input.keys;
@@ -1005,6 +1110,8 @@
         player.animationTime += delta;
         player.transition = Math.min(1, player.transition + delta * 8);
       }
+
+      this.checkLevelProgress(player);
     }
 
     hasPlatformSupport(player) {
@@ -1041,6 +1148,56 @@
       player.grounded = false;
     }
 
+    checkLevelProgress(player) {
+      const nextCheckpointIndex = this.state.level.checkpointIndex + 1;
+      const checkpoint = CAVE_WORLD.checkpoints[nextCheckpointIndex];
+      if (
+        checkpoint &&
+        Math.abs(player.x - checkpoint.x) <= 0.04 &&
+        Math.abs(player.y - checkpoint.y) <= 0.22
+      ) {
+        this.state.level.checkpointIndex = nextCheckpointIndex;
+        this.updateLevelObjective();
+        this.gameMessage.textContent = `Checkpoint secured: ${checkpoint.label.toLowerCase()}.`;
+      }
+
+      const exit = CAVE_WORLD.exit;
+      if (
+        player.grounded &&
+        Math.abs(player.x - exit.x) <= exit.radiusX &&
+        Math.abs(player.y - exit.y) <= exit.radiusY
+      ) {
+        this.completeLevel();
+      }
+    }
+
+    completeLevel() {
+      if (this.state.level.complete) return;
+      this.state.level.complete = true;
+      const player = this.state.player;
+      player.vx = 0;
+      player.vy = 0;
+      player.grounded = true;
+      player.moving = false;
+      if (player.animation !== "idle") {
+        player.previousAnimation = player.animation;
+        player.previousAnimationTime = player.animationTime;
+        player.animation = "idle";
+        player.animationTime = 0;
+        player.transition = 1;
+      }
+      this.clearInput();
+      this.updateGamePanel();
+    }
+
+    updateLevelObjective() {
+      const checkpointCount = this.state.level.checkpointIndex;
+      const checkpointTotal = CAVE_WORLD.checkpoints.length - 1;
+      this.levelObjective.textContent = this.state.level.complete
+        ? "Objective complete — you escaped the cave."
+        : `Reach the exit door. Checkpoints secured: ${checkpointCount}/${checkpointTotal}.`;
+    }
+
     render() {
       this.renderer.draw(this.state);
     }
@@ -1053,11 +1210,12 @@
     handleStart() {
       this.state.mode = "playing";
       this.state.elapsed = 0;
-      this.state.player = createPlayer();
+      this.state.level.complete = false;
+      this.state.player = createPlayer(CAVE_WORLD.checkpoints[this.state.level.checkpointIndex]);
       this.clearInput();
       this.startupScreen.hidden = true;
       this.gameScreen.hidden = false;
-      this.canvas.setAttribute("aria-label", "Cave Collapse world initialized at the cave entrance");
+      this.canvas.setAttribute("aria-label", "Cave Escape level with platforms, checkpoints, and an exit door");
       this.updateGamePanel();
       this.render();
       this.startLoop();
@@ -1083,11 +1241,18 @@
 
     updateGamePanel() {
       const paused = this.state.mode === "paused";
-      this.gameHeading.textContent = paused ? "Descent paused." : "The descent begins here.";
-      this.gameMessage.textContent = paused
-        ? "Take a breath. Resume when you are ready."
-        : "A/D or arrows move, W/Up/Space jump, E interact, Shift run, S/Down fall, P pause.";
+      const completed = this.state.level.complete;
+      this.gameHeading.textContent = completed
+        ? "Escape complete."
+        : paused ? "Descent paused." : "CAVE ESCAPE";
+      this.updateLevelObjective();
+      this.gameMessage.textContent = completed
+        ? "You found the way out. Return to the title to play again."
+        : paused
+          ? "Take a breath. Resume when you are ready."
+          : "A/D or arrows move, W/Up/Space jump, E interact, Shift run, S/Down fall, P pause.";
       this.pauseButton.textContent = paused ? "RESUME DESCENT" : "PAUSE DESCENT";
+      this.pauseButton.disabled = completed;
     }
 
     handleReturn() {
@@ -1125,39 +1290,41 @@
       const jumpKeys = ["arrowup", "w"];
       const isSpace = event.code === "Space" || key === " ";
       const jumpKey = isSpace ? "space" : key;
+      const active = this.state.mode === "playing" && !this.state.level.complete;
 
-      if (this.state.mode === "playing" && (jumpKeys.includes(key) || isSpace)) {
+      if (active && (jumpKeys.includes(key) || isSpace)) {
         event.preventDefault();
         if (!this.state.input.keys.has(jumpKey)) this.state.input.jumpQueued = true;
         this.state.input.keys.add(jumpKey);
         return;
       }
 
-      if (this.state.mode === "playing" && movementKeys.includes(key)) {
+      if (active && movementKeys.includes(key)) {
         event.preventDefault();
         this.state.input.keys.add(key);
         return;
       }
 
-      if (this.state.mode === "playing" && key === "e") {
+      if (active && key === "e") {
         event.preventDefault();
         if (!event.repeat && !this.state.input.keys.has(key)) this.interact();
         this.state.input.keys.add(key);
         return;
       }
 
-      if (this.state.mode === "playing" && key === "shift") {
+      if (active && key === "shift") {
         this.state.input.keys.add(key);
         return;
       }
 
-      if (this.state.mode === "paused" && isSpace) {
+      if (this.state.mode !== "title" && isSpace) {
         event.preventDefault();
         return;
       }
 
       if (
         this.state.mode !== "title" &&
+        !this.state.level.complete &&
         !event.repeat &&
         key === "p"
       ) {

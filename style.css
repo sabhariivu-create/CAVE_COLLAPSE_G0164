@@ -277,16 +277,33 @@ h1 span {
 }
 
 .in-game-panel {
-  width: min(390px, calc(100% - 64px));
+  top: 14px;
+  left: 14px;
+  width: min(360px, calc(100% - 28px));
+  padding: 18px 22px;
+  transform: none;
 }
 
 .in-game-panel h2 {
-  font-size: clamp(38px, 5vw, 56px);
+  margin: 12px 0 8px;
+  font-size: clamp(28px, 3vw, 38px);
+}
+
+.in-game-panel .level-objective {
+  color: #e0e8c8;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.in-game-panel .game-controls {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.55;
 }
 
 .secondary-button {
   justify-content: center;
-  margin-top: 27px;
+  margin-top: 14px;
   border-color: rgba(219, 225, 203, 0.35);
   background: transparent;
   color: #e8ebdf;
@@ -355,6 +372,19 @@ h1 span {
     width: calc(100% - 36px);
     padding: 28px 25px 20px;
     transform: translate(-50%, -50%);
+  }
+
+  .in-game-panel {
+    top: 10px;
+    left: 10px;
+    width: min(340px, calc(100% - 20px));
+    padding: 14px 16px;
+    transform: none;
+  }
+
+  .in-game-panel h2 {
+    margin: 10px 0 6px;
+    font-size: 28px;
   }
 
   .startup-card {
