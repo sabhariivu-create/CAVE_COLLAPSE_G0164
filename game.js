@@ -1224,6 +1224,17 @@
       this.pauseButton = document.getElementById("pause-button");
       this.returnButton = document.getElementById("return-button");
       this.restartButton = document.getElementById("restart-button");
+      this.completionScreen = document.getElementById("completion-screen");
+      this.completionScore = document.getElementById("completion-score");
+      this.completionItems = document.getElementById("completion-items");
+      this.completionCheckpoints = document.getElementById("completion-checkpoints");
+      this.continueLevel2Button = document.getElementById("continue-level2-button");
+      this.completionReturnButton = document.getElementById("completion-return-button");
+      this.levelTwoScreen = document.getElementById("level-two-screen");
+      this.levelTwoScore = document.getElementById("level-two-score");
+      this.levelTwoCheckpoints = document.getElementById("level-two-checkpoints");
+      this.levelTwoItems = document.getElementById("level-two-items");
+      this.levelTwoReturnButton = document.getElementById("level-two-return-button");
       this.gameHeading = document.getElementById("game-heading");
       this.gameMessage = document.getElementById("game-message");
       this.levelObjective = document.getElementById("level-objective");
@@ -1259,6 +1270,7 @@
       this.handleFrame = this.handleFrame.bind(this);
       this.handleStart = this.handleStart.bind(this);
       this.handleRestart = this.handleRestart.bind(this);
+      this.handleContinueLevel2 = this.handleContinueLevel2.bind(this);
       this.handlePause = this.handlePause.bind(this);
       this.handleReturn = this.handleReturn.bind(this);
       this.handleKeyDown = this.handleKeyDown.bind(this);
@@ -1278,8 +1290,11 @@
           if (index === 1) {
             this.beginButton.addEventListener("click", this.handleStart);
             this.restartButton.addEventListener("click", this.handleRestart);
+            this.continueLevel2Button.addEventListener("click", this.handleContinueLevel2);
             this.pauseButton.addEventListener("click", this.handlePause);
             this.returnButton.addEventListener("click", this.handleReturn);
+            this.completionReturnButton.addEventListener("click", this.handleReturn);
+            this.levelTwoReturnButton.addEventListener("click", this.handleReturn);
           }
           if (index === BOOT_STEPS.length - 1) {
             this.loadingBlock.hidden = true;
@@ -1629,6 +1644,13 @@
       this.state.collapseShake = 0;
     }
 
+    isAtExit(player) {
+      const exit = CAVE_WORLD.exit;
+      return player.grounded &&
+        Math.abs(player.x - exit.x) <= exit.radiusX &&
+        Math.abs(player.y - exit.y) <= exit.radiusY;
+    }
+
     checkLevelProgress(player) {
       const nextCheckpointIndex = this.state.level.checkpointIndex + 1;
       const checkpoint = CAVE_WORLD.checkpoints[nextCheckpointIndex];
@@ -1644,26 +1666,29 @@
         this.gameMessage.textContent = `Checkpoint secured: ${checkpoint.label.toLowerCase()}. +${CHECKPOINT_BONUS} points.`;
       }
 
-      const exit = CAVE_WORLD.exit;
-      if (
-        player.grounded &&
-        Math.abs(player.x - exit.x) <= exit.radiusX &&
-        Math.abs(player.y - exit.y) <= exit.radiusY
-      ) {
-        if (this.hasAllTools()) {
-          this.completeLevel();
-        } else {
-          const message = "The exit is locked. Collect all three tools first.";
-          if (this.gameMessage.textContent !== message) this.gameMessage.textContent = message;
-        }
+      if (this.isAtExit(player)) {
+        const message = this.hasAllTools()
+          ? "Exit unlocked. Press E to leave the cave."
+          : "The exit is locked. Collect all three tools first.";
+        if (this.gameMessage.textContent !== message) this.gameMessage.textContent = message;
       }
     }
 
     completeLevel() {
-      if (this.state.level.complete) return;
-      this.state.level.complete = true;
-      this.resetCollapseState();
       const player = this.state.player;
+      if (
+        this.state.level.complete ||
+        this.state.level.gameOver ||
+        this.state.mode !== "playing" ||
+        !this.hasAllTools() ||
+        !this.isAtExit(player)
+      ) {
+        return;
+      }
+
+      this.state.level.complete = true;
+      this.state.mode = "completed";
+      this.resetCollapseState();
       player.vx = 0;
       player.vy = 0;
       player.grounded = true;
@@ -1676,7 +1701,44 @@
         player.transition = 1;
       }
       this.clearInput();
-      this.updateGamePanel();
+      this.gameScreen.hidden = true;
+      this.updateCompletionSummary();
+      this.completionScreen.hidden = false;
+      this.canvas.setAttribute("aria-label", "Cave Escape completed with the exit open");
+      this.continueLevel2Button.focus();
+    }
+
+    updateCompletionSummary() {
+      const score = String(this.state.score).padStart(6, "0");
+      const checkpoints = this.state.level.checkpointIndex;
+      const checkpointTotal = CAVE_WORLD.checkpoints.length - 1;
+      this.completionScore.textContent = score;
+      this.completionCheckpoints.textContent = `${checkpoints} / ${checkpointTotal}`;
+      this.levelTwoScore.textContent = score;
+      this.levelTwoCheckpoints.textContent = `${checkpoints} / ${checkpointTotal}`;
+
+      [
+        [this.completionItems, "collected"],
+        [this.levelTwoItems, "carried"]
+      ].forEach(([list, label]) => {
+        list.textContent = "";
+        CAVE_WORLD.tools.forEach((tool) => {
+          const item = document.createElement("li");
+          const collected = this.state.inventory[tool.id];
+          item.textContent = `${tool.name} — ${collected ? label : "not collected"}`;
+          item.dataset.collected = String(collected);
+          list.appendChild(item);
+        });
+      });
+    }
+
+    handleContinueLevel2() {
+      if (!this.state.level.complete || !this.hasAllTools()) return;
+      this.state.mode = "level2";
+      this.completionScreen.hidden = true;
+      this.levelTwoScreen.hidden = false;
+      this.continueLevel2Button.blur();
+      this.levelTwoReturnButton.focus();
     }
 
     updateLevelObjective() {
@@ -1686,7 +1748,7 @@
       this.levelObjective.textContent = this.state.level.complete
         ? "Objective complete — you escaped the cave."
         : toolsCollected === CAVE_WORLD.tools.length
-          ? `Tools secured. Reach the exit door. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
+          ? `Tools secured. Reach the exit and press E. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
           : `Collect all tools (${toolsCollected}/${CAVE_WORLD.tools.length}), then reach the exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`;
     }
 
@@ -1750,6 +1812,8 @@
       this.resetCollapseState();
       this.state.player = createPlayer(CAVE_WORLD.checkpoints[this.state.level.checkpointIndex]);
       this.clearInput();
+      this.completionScreen.hidden = true;
+      this.levelTwoScreen.hidden = true;
       this.startupScreen.hidden = true;
       this.gameScreen.hidden = false;
       this.canvas.setAttribute("aria-label", "Cave Escape level with survival tools, falling rocks, platforms, checkpoints, and an exit door");
@@ -1807,6 +1871,8 @@
       this.clearInput();
       this.stopLoop();
       this.gameScreen.hidden = true;
+      this.completionScreen.hidden = true;
+      this.levelTwoScreen.hidden = true;
       this.startupScreen.hidden = false;
       this.beginButton.focus();
       this.startLoop();
@@ -1821,6 +1887,15 @@
 
     interact() {
       const player = this.state.player;
+      if (this.isAtExit(player)) {
+        if (this.hasAllTools()) {
+          this.completeLevel();
+        } else {
+          this.gameMessage.textContent = "The exit is locked. Collect all three tools first.";
+        }
+        return;
+      }
+
       const centerY = player.y - CAVE_WORLD.playerHeight / 2;
       const tool = CAVE_WORLD.tools.find((item) =>
         Math.abs(player.x - item.x) <= item.radiusX &&

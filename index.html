@@ -49,7 +49,7 @@
         <section class="in-game-panel" id="game-screen" aria-live="polite" hidden>
           <span class="eyebrow"><span class="eyebrow-line"></span> LEVEL 1 / SURVIVAL / EASY</span>
           <h2 id="game-heading">CAVE ESCAPE</h2>
-          <p class="level-objective" id="level-objective">Reach the exit door. Checkpoints secured: 0/2.</p>
+          <p class="level-objective" id="level-objective">Collect all three tools, reach the exit, and press E. Checkpoints: 0/2.</p>
           <div class="inventory-section">
             <div class="inventory-heading">
               <span>FIELD KIT</span>
@@ -98,6 +98,51 @@
           <button class="secondary-button" id="restart-button" type="button" hidden>RESTART LEVEL</button>
           <button class="secondary-button" id="pause-button" type="button">PAUSE DESCENT</button>
           <button class="secondary-button" id="return-button" type="button">RETURN TO TITLE</button>
+        </section>
+
+        <section class="flow-screen completion-screen" id="completion-screen" aria-labelledby="completion-heading" aria-live="polite" hidden>
+          <span class="eyebrow"><span class="eyebrow-line"></span> CAVE ESCAPE / LEVEL 1</span>
+          <h2 id="completion-heading">LEVEL COMPLETE</h2>
+          <p>You escaped the cave with the complete survival kit.</p>
+          <div class="completion-stats">
+            <div class="completion-stat">
+              <span>FINAL SCORE</span>
+              <strong id="completion-score">000000</strong>
+            </div>
+            <div class="completion-stat">
+              <span>CHECKPOINTS</span>
+              <strong id="completion-checkpoints">0 / 2</strong>
+            </div>
+          </div>
+          <div class="completion-items">
+            <h3>COLLECTED ITEMS</h3>
+            <ul class="completion-item-list" id="completion-items"></ul>
+          </div>
+          <button class="primary-button" id="continue-level2-button" type="button">
+            <span>CONTINUE TO LEVEL 2</span><span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button class="secondary-button" id="completion-return-button" type="button">RETURN TO TITLE</button>
+        </section>
+
+        <section class="flow-screen level-two-screen" id="level-two-screen" aria-labelledby="level-two-heading" aria-live="polite" hidden>
+          <span class="eyebrow"><span class="eyebrow-line"></span> NEXT CHAPTER / LEVEL 2</span>
+          <h2 id="level-two-heading">THE DEEP DESCENT</h2>
+          <p>Level 2 is coming soon. Your Level 1 score and collected tools are preserved for the next chapter.</p>
+          <div class="completion-stats carried-progress">
+            <div class="completion-stat">
+              <span>CARRIED SCORE</span>
+              <strong id="level-two-score">000000</strong>
+            </div>
+            <div class="completion-stat">
+              <span>CHECKPOINTS</span>
+              <strong id="level-two-checkpoints">0 / 2</strong>
+            </div>
+          </div>
+          <div class="completion-items">
+            <h3>FIELD KIT CARRIED FORWARD</h3>
+            <ul class="completion-item-list" id="level-two-items"></ul>
+          </div>
+          <button class="secondary-button" id="level-two-return-button" type="button">RETURN TO TITLE</button>
         </section>
 
         <div class="scene-caption" aria-hidden="true">
