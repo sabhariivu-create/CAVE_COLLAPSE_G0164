@@ -585,6 +585,52 @@ h1 span {
   letter-spacing: 0.08em;
 }
 
+.challenge-timer {
+  display: grid;
+  min-width: 58px;
+  justify-items: end;
+  gap: 2px;
+  color: #b6bdad;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 7px;
+  letter-spacing: 0.12em;
+}
+
+.challenge-timer strong {
+  color: #e4e9d8;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+.challenge-timer[data-phase="warning"] strong {
+  color: #ffd27b;
+  animation: timer-warning 1.2s ease-in-out infinite;
+}
+
+.challenge-timer[data-phase="critical"] strong {
+  color: #ff8673;
+  animation: timer-critical 0.55s ease-in-out infinite;
+}
+
+.challenge-timer[data-paused="true"] strong {
+  animation-play-state: paused;
+}
+
+@keyframes timer-warning {
+  50% {
+    opacity: 0.68;
+    text-shadow: 0 0 9px rgba(255, 197, 97, 0.62);
+  }
+}
+
+@keyframes timer-critical {
+  50% {
+    opacity: 0.62;
+    text-shadow: 0 0 12px rgba(255, 93, 79, 0.84);
+  }
+}
+
 .in-game-panel[data-game-over="true"] h2 {
   color: #e0836a;
   text-shadow: 0 0 16px rgba(224, 131, 106, 0.24);

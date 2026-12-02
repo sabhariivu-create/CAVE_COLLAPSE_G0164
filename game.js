@@ -9,6 +9,10 @@
   const MAX_HEALTH = 3;
   const TOOL_SCORE = 100;
   const CHECKPOINT_BONUS = 250;
+  const LEVEL_TWO_SURVIVAL_SECONDS = 90;
+  const TIMER_WARNING_SECONDS = 30;
+  const TIMER_CRITICAL_SECONDS = 10;
+  const TIMER_WARNING_INTERVAL_SECONDS = 5;
 
   const CAVE_WORLD = {
     name: "CAVE ESCAPE",
@@ -1856,6 +1860,8 @@
       this.survivalItemProgress = document.getElementById("survival-item-progress");
       this.survivalInventory = document.getElementById("survival-inventory");
       this.scoreCount = document.getElementById("score-count");
+      this.challengeTimer = document.getElementById("challenge-timer");
+      this.challengeTime = document.getElementById("challenge-time");
       this.healthHud = document.getElementById("health-hud");
       this.healthMeter = document.getElementById("health-meter");
       this.healthCount = document.getElementById("health-count");
@@ -1863,6 +1869,7 @@
       this.renderer = new CaveRenderer(this.canvas);
       this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       this.audioContext = null;
+      this.timerAudioUnavailableWarned = false;
       this.state = {
         mode: "title",
         elapsed: 0,
@@ -1871,7 +1878,14 @@
         healthDamageTimer: 0,
         player: createPlayer(),
         input: { keys: new Set(), jumpQueued: false },
-        level: { number: 1, checkpointIndex: 0, complete: false, gameOver: false },
+        level: {
+          number: 1,
+          checkpointIndex: 0,
+          complete: false,
+          gameOver: false,
+          gameOverReason: null,
+          timeRemaining: null
+        },
         inventory: createInventory(),
         collectionEffect: null,
         movingPlatforms: createMovingPlatforms(1),
@@ -1943,20 +1957,27 @@
       this.frameHandle = null;
       if (this.state.mode === "paused") return;
 
-      const delta = this.lastFrameTime ? Math.min((timestamp - this.lastFrameTime) / 1000, 0.05) : 0;
+      const elapsedDelta = this.lastFrameTime
+        ? Math.max(0, (timestamp - this.lastFrameTime) / 1000)
+        : 0;
+      const delta = Math.min(elapsedDelta, 0.05);
       this.lastFrameTime = timestamp;
-      this.update(delta);
+      this.update(delta, elapsedDelta);
       this.render();
       this.frameHandle = window.requestAnimationFrame(this.handleFrame);
     }
 
-    update(delta) {
+    update(delta, elapsedDelta = delta) {
       if (!this.reducedMotion) this.state.elapsed += delta;
       if (this.state.healthDamageTimer > 0) {
         this.state.healthDamageTimer = Math.max(0, this.state.healthDamageTimer - delta);
         if (this.state.healthDamageTimer === 0) this.healthHud.dataset.damaged = "false";
       }
       if (this.state.mode !== "playing" || this.state.level.complete || this.state.level.gameOver) return;
+      if (this.state.level.number === 2) {
+        this.advanceChallengeTimer(elapsedDelta);
+        if (this.state.level.gameOver) return;
+      }
       if (this.state.collectionEffect) {
         this.state.collectionEffect.elapsed += delta;
         if (this.state.collectionEffect.elapsed >= 0.72) this.state.collectionEffect = null;
@@ -2091,6 +2112,100 @@
       this.updateCollapseHazards(player, delta);
       if (this.state.level.gameOver) return;
       this.checkLevelProgress(player);
+    }
+
+    advanceChallengeTimer(delta) {
+      const level = this.state.level;
+      const previousTime = level.timeRemaining;
+      if (!Number.isFinite(previousTime)) return;
+
+      const timeRemaining = Math.max(0, previousTime - Math.max(0, delta));
+      level.timeRemaining = timeRemaining;
+      this.updateChallengeTimerHud();
+
+      const previousSecond = Math.ceil(previousTime);
+      const currentSecond = Math.ceil(timeRemaining);
+      if (previousTime >= TIMER_WARNING_SECONDS && timeRemaining < TIMER_WARNING_SECONDS) {
+        this.playTimerWarningSound(false);
+      } else if (previousTime >= TIMER_CRITICAL_SECONDS && timeRemaining < TIMER_CRITICAL_SECONDS) {
+        this.playTimerWarningSound(true);
+      } else if (timeRemaining > 0 && currentSecond < previousSecond) {
+        if (timeRemaining < TIMER_CRITICAL_SECONDS) {
+          this.playTimerWarningSound(true);
+        } else if (currentSecond % TIMER_WARNING_INTERVAL_SECONDS === 0) {
+          this.playTimerWarningSound(false);
+        }
+      }
+
+      if (timeRemaining === 0) this.triggerChallengeTimeout();
+    }
+
+    triggerChallengeTimeout() {
+      const state = this.state;
+      if (state.level.gameOver || state.level.complete || state.mode !== "playing") return;
+      state.level.gameOver = true;
+      state.level.gameOverReason = "time";
+      state.mode = "gameover";
+      state.player.vx = 0;
+      state.player.vy = 0;
+      state.player.grounded = true;
+      state.player.moving = false;
+      this.clearInput();
+      this.updateChallengeTimerHud();
+      this.updateGamePanel();
+      this.restartButton.focus();
+    }
+
+    updateChallengeTimerHud() {
+      const level = this.state.level;
+      const visible = level.number === 2;
+      this.challengeTimer.hidden = !visible;
+      if (!visible) return;
+
+      const secondsLeft = Math.ceil(Math.max(0, level.timeRemaining || 0));
+      const minutes = Math.floor(secondsLeft / 60);
+      const seconds = secondsLeft % 60;
+      const display = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+      const phase = level.timeRemaining < TIMER_CRITICAL_SECONDS
+        ? "critical"
+        : level.timeRemaining < TIMER_WARNING_SECONDS ? "warning" : "normal";
+      const paused = this.state.mode !== "playing";
+      const description = `Time remaining: ${minutes} minute${minutes === 1 ? "" : "s"} ${seconds} second${seconds === 1 ? "" : "s"}`;
+
+      if (this.challengeTime.textContent !== display) this.challengeTime.textContent = display;
+      if (this.challengeTimer.dataset.phase !== phase) this.challengeTimer.dataset.phase = phase;
+      if (this.challengeTimer.dataset.paused !== String(paused)) {
+        this.challengeTimer.dataset.paused = String(paused);
+      }
+      if (this.challengeTimer.getAttribute("aria-label") !== description) {
+        this.challengeTimer.setAttribute("aria-label", description);
+      }
+    }
+
+    playTimerWarningSound(critical) {
+      const context = this.ensureAudioContext();
+      if (!context) {
+        if (!this.timerAudioUnavailableWarned) {
+          console.warn("Timer warning sounds are unavailable in this browser.");
+          this.timerAudioUnavailableWarned = true;
+        }
+        return;
+      }
+
+      const startTime = context.currentTime;
+      const duration = critical ? 0.1 : 0.16;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(critical ? 1040 : 660, startTime);
+      oscillator.frequency.exponentialRampToValueAtTime(critical ? 780 : 480, startTime + duration);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.055, startTime + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(startTime);
+      oscillator.stop(startTime + duration);
     }
 
     getWorld() {
@@ -2281,6 +2396,7 @@
 
       if (player.health === 0) {
         this.state.level.gameOver = true;
+        this.state.level.gameOverReason = "health";
         this.state.mode = "gameover";
         player.invulnerability = 0;
         player.vx = 0;
@@ -2496,6 +2612,7 @@
 
       this.state.level.complete = true;
       this.state.mode = "completed";
+      this.updateChallengeTimerHud();
       this.resetCollapseState();
       player.vx = 0;
       player.vy = 0;
@@ -2646,8 +2763,11 @@
       const world = this.getWorld();
       this.state.mode = "playing";
       this.state.elapsed = 0;
+      if (levelNumber === 2) this.ensureAudioContext();
       this.state.level.complete = false;
       this.state.level.gameOver = false;
+      this.state.level.gameOverReason = null;
+      this.state.level.timeRemaining = levelNumber === 2 ? LEVEL_TWO_SURVIVAL_SECONDS : null;
       this.state.healthDamageTimer = 0;
       this.state.collectionEffect = null;
       this.state.movingPlatforms = createMovingPlatforms(levelNumber);
@@ -2704,8 +2824,12 @@
       this.updateInventoryHud();
       this.updateHealthHud();
       this.updateScoreHud();
+      this.updateChallengeTimerHud();
+      const gameOverMessage = this.state.level.gameOverReason === "time"
+        ? `Time expired. Final score: ${this.state.score}. Restart to try again.`
+        : `Your run ended. Final score: ${this.state.score}. Restart to try again.`;
       this.gameMessage.textContent = gameOver
-        ? `Your run ended. Final score: ${this.state.score}. Restart to try again.`
+        ? gameOverMessage
         : completed
           ? `You escaped ${world.name.toLowerCase()}. Final score: ${this.state.score}.`
           : paused
@@ -2825,16 +2949,29 @@
       this.playCollectionSound();
     }
 
-    playCollectionSound() {
+    ensureAudioContext() {
       const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextConstructor) {
-        console.warn("Collection sound effects are unavailable in this browser.");
-        return;
+      if (!AudioContextConstructor) return null;
+      if (!this.audioContext) {
+        try {
+          this.audioContext = new AudioContextConstructor();
+        } catch (error) {
+          console.warn("Unable to initialize game audio:", error);
+          return null;
+        }
       }
-      if (!this.audioContext) this.audioContext = new AudioContextConstructor();
       const context = this.audioContext;
       if (context.state === "suspended") {
-        context.resume().catch((error) => console.warn("Unable to resume collection audio:", error));
+        context.resume().catch((error) => console.warn("Unable to resume game audio:", error));
+      }
+      return context;
+    }
+
+    playCollectionSound() {
+      const context = this.ensureAudioContext();
+      if (!context) {
+        console.warn("Collection sound effects are unavailable in this browser.");
+        return;
       }
 
       const startTime = context.currentTime;
