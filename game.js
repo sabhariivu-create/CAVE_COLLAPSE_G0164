@@ -234,6 +234,9 @@
       this.height = 0;
       this.pixelRatio = 1;
       this.motes = [];
+      this.explorerPoseFrom = {};
+      this.explorerPoseTo = {};
+      this.explorerPose = {};
       this.stalactites = [
         [0.08, 0.075, 0.2], [0.2, 0.052, 0.13], [0.34, 0.04, 0.1],
         [0.47, 0.065, 0.16], [0.61, 0.045, 0.11], [0.9, 0.08, 0.21]
@@ -1613,51 +1616,64 @@
       ctx.restore();
     }
 
-    poseFor(animation, time) {
+    poseFor(animation, time, pose) {
       if (animation === "walking" || animation === "running") {
         const running = animation === "running";
         const cycle = Math.sin(time * (running ? 13 : 8));
-        return {
-          bob: Math.abs(cycle) * (running ? 2.5 : 1.5),
-          lean: running ? 0.14 : 0.035,
-          armSwing: cycle * (running ? 0.48 : 0.3),
-          legSwing: cycle * (running ? 0.58 : 0.38),
-          armRaise: 0,
-          tuck: 0,
-          tilt: 0,
-          shake: 0
-        };
+        pose.bob = Math.abs(cycle) * (running ? 2.5 : 1.5);
+        pose.lean = running ? 0.14 : 0.035;
+        pose.armSwing = cycle * (running ? 0.48 : 0.3);
+        pose.legSwing = cycle * (running ? 0.58 : 0.38);
+        pose.armRaise = 0;
+        pose.tuck = 0;
+        pose.tilt = 0;
+        pose.shake = 0;
+        return pose;
       }
 
       if (animation === "jumping") {
-        return { bob: 0, lean: 0.06, armSwing: 0, legSwing: 0, armRaise: 0.86, tuck: 0.78, tilt: -0.04, shake: 0 };
+        pose.bob = 0;
+        pose.lean = 0.06;
+        pose.armSwing = 0;
+        pose.legSwing = 0;
+        pose.armRaise = 0.86;
+        pose.tuck = 0.78;
+        pose.tilt = -0.04;
+        pose.shake = 0;
+        return pose;
       }
       if (animation === "falling") {
-        return { bob: 0, lean: -0.035, armSwing: 0.18, legSwing: 0.12, armRaise: 0.62, tuck: 0.3, tilt: 0.13, shake: 0 };
+        pose.bob = 0;
+        pose.lean = -0.035;
+        pose.armSwing = 0.18;
+        pose.legSwing = 0.12;
+        pose.armRaise = 0.62;
+        pose.tuck = 0.3;
+        pose.tilt = 0.13;
+        pose.shake = 0;
+        return pose;
       }
       if (animation === "damage") {
-        return {
-          bob: 0,
-          lean: -0.2,
-          armSwing: 0,
-          legSwing: 0.1,
-          armRaise: 0.34,
-          tuck: 0.12,
-          tilt: 0,
-          shake: Math.sin(time * 42) * 2.8
-        };
+        pose.bob = 0;
+        pose.lean = -0.2;
+        pose.armSwing = 0;
+        pose.legSwing = 0.1;
+        pose.armRaise = 0.34;
+        pose.tuck = 0.12;
+        pose.tilt = 0;
+        pose.shake = Math.sin(time * 42) * 2.8;
+        return pose;
       }
 
-      return {
-        bob: Math.sin(time * 2.2) * 0.8,
-        lean: 0,
-        armSwing: Math.sin(time * 1.8) * 0.035,
-        legSwing: 0,
-        armRaise: 0,
-        tuck: 0,
-        tilt: 0,
-        shake: 0
-      };
+      pose.bob = Math.sin(time * 2.2) * 0.8;
+      pose.lean = 0;
+      pose.armSwing = Math.sin(time * 1.8) * 0.035;
+      pose.legSwing = 0;
+      pose.armRaise = 0;
+      pose.tuck = 0;
+      pose.tilt = 0;
+      pose.shake = 0;
+      return pose;
     }
 
     drawExplorerArm(ctx, side, swing, raise) {
@@ -1724,13 +1740,18 @@
       const x = w * player.x;
       const y = h * player.y;
       const scale = Math.min(w / 900, h / 560, 1.15);
-      const from = this.poseFor(player.previousAnimation, player.previousAnimationTime);
-      const to = this.poseFor(player.animation, player.animationTime);
+      const from = this.poseFor(player.previousAnimation, player.previousAnimationTime, this.explorerPoseFrom);
+      const to = this.poseFor(player.animation, player.animationTime, this.explorerPoseTo);
       const blend = player.transition * player.transition * (3 - 2 * player.transition);
-      const pose = {};
-      Object.keys(to).forEach((key) => {
-        pose[key] = from[key] + (to[key] - from[key]) * blend;
-      });
+      const pose = this.explorerPose;
+      pose.bob = from.bob + (to.bob - from.bob) * blend;
+      pose.lean = from.lean + (to.lean - from.lean) * blend;
+      pose.armSwing = from.armSwing + (to.armSwing - from.armSwing) * blend;
+      pose.legSwing = from.legSwing + (to.legSwing - from.legSwing) * blend;
+      pose.armRaise = from.armRaise + (to.armRaise - from.armRaise) * blend;
+      pose.tuck = from.tuck + (to.tuck - from.tuck) * blend;
+      pose.tilt = from.tilt + (to.tilt - from.tilt) * blend;
+      pose.shake = from.shake + (to.shake - from.shake) * blend;
 
       ctx.fillStyle = "rgba(5, 8, 6, 0.36)";
       ctx.beginPath();
