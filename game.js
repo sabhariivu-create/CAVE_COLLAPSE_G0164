@@ -1854,8 +1854,11 @@
   class Game {
     constructor() {
       this.canvas = document.getElementById("game-canvas");
+      this.gameFrame = this.canvas.closest(".game-frame");
       this.startupScreen = document.getElementById("startup-screen");
       this.gameScreen = document.getElementById("game-screen");
+      this.touchControls = document.getElementById("touch-controls");
+      this.touchButtons = Array.from(this.touchControls.querySelectorAll("[data-touch-action]"));
       this.mainMenu = document.getElementById("main-menu");
       this.instructionsView = document.getElementById("instructions-view");
       this.controlsView = document.getElementById("controls-view");
@@ -1946,6 +1949,9 @@
       };
       this.frameHandle = null;
       this.lastFrameTime = 0;
+      this.keyboardKeys = new Set();
+      this.touchPointers = new Map();
+      this.resizeObserver = null;
 
       this.handleResize = this.handleResize.bind(this);
       this.handleFrame = this.handleFrame.bind(this);
@@ -1961,14 +1967,29 @@
       this.handleReturn = this.handleReturn.bind(this);
       this.handleKeyDown = this.handleKeyDown.bind(this);
       this.handleKeyUp = this.handleKeyUp.bind(this);
+      this.handleTouchPointerDown = this.handleTouchPointerDown.bind(this);
+      this.handleTouchPointerEnd = this.handleTouchPointerEnd.bind(this);
+      this.handleTouchControlClick = this.handleTouchControlClick.bind(this);
       this.clearInput = this.clearInput.bind(this);
     }
 
     initialize() {
       window.addEventListener("resize", this.handleResize);
+      window.addEventListener("orientationchange", this.handleResize);
       window.addEventListener("keydown", this.handleKeyDown);
       window.addEventListener("keyup", this.handleKeyUp);
       window.addEventListener("blur", this.clearInput);
+      if (window.ResizeObserver) {
+        this.resizeObserver = new window.ResizeObserver(this.handleResize);
+        this.resizeObserver.observe(this.gameFrame);
+      }
+      this.touchButtons.forEach((button) => {
+        button.addEventListener("pointerdown", this.handleTouchPointerDown);
+        button.addEventListener("pointerup", this.handleTouchPointerEnd);
+        button.addEventListener("pointercancel", this.handleTouchPointerEnd);
+        button.addEventListener("lostpointercapture", this.handleTouchPointerEnd);
+        button.addEventListener("click", this.handleTouchControlClick);
+      });
 
       BOOT_STEPS.forEach((step, index) => {
         window.setTimeout(() => {
@@ -2766,6 +2787,7 @@
         : "CAVE ESCAPE / LEVEL 1";
       this.continueLevel2Button.hidden = finalLevel;
       this.completionReturnButton.textContent = "RETURN TO TITLE";
+      this.syncMobileInput();
       this.updateCompletionSummary();
       this.completionScreen.hidden = false;
       this.canvas.setAttribute("aria-label", `${this.getWorld().name} completed with the final exit open`);
@@ -2866,6 +2888,7 @@
 
     handleResize() {
       this.renderer.resize();
+      this.syncMobileInput();
       this.render();
     }
 
@@ -2947,6 +2970,10 @@
       const paused = this.state.mode === "paused";
       const completed = this.state.level.complete;
       const gameOver = this.state.level.gameOver;
+      const touchInput = this.supportsTouchControls();
+      const controlsHint = touchInput
+        ? "Hold the arrows to move; tap JUMP to leap and USE to interact."
+        : "A/D or arrows move, W/Up/Space jump, Shift run, S/Down fall, E interact, P pause.";
       this.levelBadge.textContent = `LEVEL ${this.state.level.number} / SURVIVAL / ${world.difficulty}`;
       this.gameHeading.textContent = gameOver
         ? "GAME OVER"
@@ -2969,15 +2996,17 @@
           : paused
             ? "Take a breath. Resume when you are ready."
             : this.state.level.number === 2
-                ? "A/D or arrows move, W/Up/Space jump, Shift run, S/Down fall, E collect / exit, P pause. Leave unstable ledges and heed warnings."
-              : "A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause. Watch for warning markers.";
+              ? `${controlsHint} Leave unstable ledges and heed warnings.`
+            : `${controlsHint} Watch for warning markers.`;
       this.pauseButton.textContent = paused ? "RESUME DESCENT" : "PAUSE DESCENT";
       this.pauseButton.disabled = completed || gameOver;
+      this.syncMobileInput();
     }
 
     handleReturn() {
       this.stopCaveAmbience();
       this.state.mode = "title";
+      this.syncMobileInput();
       this.state.collectionEffect = null;
       this.instructionsView.hidden = true;
       this.controlsView.hidden = true;
@@ -3318,6 +3347,7 @@
 
       if (active && (jumpKeys.includes(key) || isSpace)) {
         event.preventDefault();
+        this.keyboardKeys.add(jumpKey);
         if (!this.state.input.keys.has(jumpKey)) this.state.input.jumpQueued = true;
         this.state.input.keys.add(jumpKey);
         return;
@@ -3325,12 +3355,14 @@
 
       if (active && movementKeys.includes(key)) {
         event.preventDefault();
+        this.keyboardKeys.add(key);
         this.state.input.keys.add(key);
         return;
       }
 
       if (active && key === "e") {
         event.preventDefault();
+        this.keyboardKeys.add(key);
         if (!event.repeat && !this.state.input.keys.has(key)) this.interact();
         this.state.input.keys.add(key);
         return;
@@ -3348,6 +3380,7 @@
       }
 
       if (active && key === "shift") {
+        this.keyboardKeys.add(key);
         this.state.input.keys.add(key);
         return;
       }
@@ -3371,10 +3404,100 @@
 
     handleKeyUp(event) {
       const key = event.code === "Space" || event.key === " " ? "space" : event.key.toLowerCase();
-      this.state.input.keys.delete(key);
+      this.keyboardKeys.delete(key);
+      const touchStillHeld = Array.from(this.touchPointers.values()).some((control) => control.key === key);
+      if (!touchStillHeld) this.state.input.keys.delete(key);
+    }
+
+    handleTouchPointerDown(event) {
+      if (this.state.mode !== "playing" || event.button > 0) return;
+      if (this.touchPointers.has(event.pointerId)) return;
+      event.preventDefault();
+
+      const button = event.currentTarget;
+      const action = button.dataset.touchAction;
+      const keyByAction = {
+        left: "arrowleft",
+        right: "arrowright",
+        jump: "space",
+        interact: "e"
+      };
+      const key = keyByAction[action];
+      if (!key) return;
+
+      if (!this.state.input.keys.has(key)) {
+        if (action === "jump") this.state.input.jumpQueued = true;
+        if (action === "interact") this.interact();
+      }
+      this.state.input.keys.add(key);
+      this.touchPointers.set(event.pointerId, { key, button });
+      button.dataset.pressed = "true";
+      if (button.setPointerCapture) button.setPointerCapture(event.pointerId);
+    }
+
+    handleTouchPointerEnd(event) {
+      const control = this.touchPointers.get(event.pointerId);
+      if (!control) return;
+      this.touchPointers.delete(event.pointerId);
+
+      const keyStillTouched = Array.from(this.touchPointers.values()).some((active) => active.key === control.key);
+      if (!keyStillTouched && !this.keyboardKeys.has(control.key)) {
+        this.state.input.keys.delete(control.key);
+      }
+      const buttonStillPressed = Array.from(this.touchPointers.values()).some((active) => active.button === control.button);
+      control.button.dataset.pressed = String(buttonStillPressed);
+    }
+
+    handleTouchControlClick(event) {
+      if (event.detail !== 0 || this.state.mode !== "playing") return;
+      const action = event.currentTarget.dataset.touchAction;
+      if (action === "jump") {
+        if (!this.state.input.keys.has("space")) this.state.input.jumpQueued = true;
+        return;
+      }
+      if (action === "interact") {
+        if (!this.state.input.keys.has("e")) this.interact();
+        return;
+      }
+
+      const key = action === "left" ? "arrowleft" : "arrowright";
+      this.state.input.keys.add(key);
+      window.setTimeout(() => {
+        const pointerStillHeld = Array.from(this.touchPointers.values()).some((control) => control.key === key);
+        if (!pointerStillHeld && !this.keyboardKeys.has(key)) this.state.input.keys.delete(key);
+      }, 180);
+    }
+
+    releaseTouchPointers() {
+      const releasedKeys = new Set();
+      this.touchPointers.forEach((control) => {
+        releasedKeys.add(control.key);
+        control.button.dataset.pressed = "false";
+      });
+      this.touchPointers.clear();
+      releasedKeys.forEach((key) => {
+        if (!this.keyboardKeys.has(key)) this.state.input.keys.delete(key);
+      });
+    }
+
+    syncMobileInput() {
+      const supportsTouchControls = this.supportsTouchControls();
+      const scrollLocked = ["playing", "paused", "gameover"].includes(this.state.mode) &&
+        !this.state.level.complete;
+      this.touchControls.hidden = !(supportsTouchControls && this.state.mode === "playing");
+      this.gameFrame.dataset.active = String(scrollLocked);
+      document.documentElement.classList.toggle("game-active", scrollLocked);
+      document.body.classList.toggle("game-active", scrollLocked);
+      if (this.touchControls.hidden) this.releaseTouchPointers();
+    }
+
+    supportsTouchControls() {
+      return window.matchMedia("(any-pointer: coarse), (max-width: 760px)").matches;
     }
 
     clearInput() {
+      this.releaseTouchPointers();
+      this.keyboardKeys.clear();
       this.state.input.keys.clear();
       this.state.input.jumpQueued = false;
       this.state.player.moving = false;

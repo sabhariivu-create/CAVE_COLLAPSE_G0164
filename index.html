@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#101311">
     <meta name="description" content="CAVE COLLAPSE — a 2D HTML5 survival game prototype.">
     <title>CAVE COLLAPSE | G0164</title>
@@ -80,6 +80,7 @@
               <li><kbd>S</kbd> / <kbd>↓</kbd><span>Fast-fall</span></li>
               <li><kbd>E</kbd><span>Collect / interact</span></li>
               <li><kbd>P</kbd><span>Pause / resume</span></li>
+              <li><kbd>TOUCH</kbd><span>Hold arrows; tap Jump / Use</span></li>
             </ul>
             <button class="secondary-button menu-back-button" id="controls-back-button" type="button">BACK TO MENU</button>
           </section>
@@ -188,10 +189,31 @@
             </div>
           </div>
           <p class="game-controls" id="game-message">A/D or arrows move, W/Up/Space jump, E collect / interact, Shift run, S/Down fall, P pause. Watch for warning markers.</p>
-          <button class="secondary-button" id="restart-button" type="button" hidden>RESTART LEVEL</button>
-          <button class="secondary-button" id="pause-button" type="button">PAUSE DESCENT</button>
-          <button class="secondary-button" id="return-button" type="button">RETURN TO TITLE</button>
+          <div class="game-panel-actions">
+            <button class="secondary-button" id="restart-button" type="button" hidden>RESTART LEVEL</button>
+            <button class="secondary-button" id="pause-button" type="button">PAUSE DESCENT</button>
+            <button class="secondary-button" id="return-button" type="button">RETURN TO TITLE</button>
+          </div>
         </section>
+
+        <div class="touch-controls" id="touch-controls" role="group" aria-label="Touch controls" hidden>
+          <div class="touch-movement">
+            <button class="touch-control" type="button" data-touch-action="left" aria-label="Move left">
+              <span aria-hidden="true">←</span>
+            </button>
+            <button class="touch-control" type="button" data-touch-action="right" aria-label="Move right">
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+          <div class="touch-actions">
+            <button class="touch-control touch-control-jump" type="button" data-touch-action="jump" aria-label="Jump">
+              <span aria-hidden="true">JUMP</span>
+            </button>
+            <button class="touch-control touch-control-interact" type="button" data-touch-action="interact" aria-label="Interact or collect">
+              <span aria-hidden="true">USE</span>
+            </button>
+          </div>
+        </div>
 
         <section class="flow-screen completion-screen" id="completion-screen" aria-labelledby="completion-heading" aria-live="polite" hidden>
           <span class="eyebrow"><span class="eyebrow-line"></span> <span id="completion-badge">CAVE ESCAPE / LEVEL 1</span></span>
