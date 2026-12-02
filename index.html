@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101311">
+    <meta name="description" content="CAVE COLLAPSE — a 2D HTML5 survival game prototype.">
+    <title>CAVE COLLAPSE | G0164</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="site-header">
+        <a class="wordmark" href="./" aria-label="Cave Collapse home">
+          <span class="wordmark-mark" aria-hidden="true">CC</span>
+          <span>CAVE<span class="wordmark-light"> COLLAPSE</span></span>
+        </a>
+        <span class="build-label"><span class="status-dot"></span> PROTOTYPE <span class="build-divider">/</span> G0164</span>
+      </header>
+
+      <section class="game-frame" aria-label="Cave Collapse game">
+        <canvas id="game-canvas" aria-label="An atmospheric cave entrance" role="img"></canvas>
+        <div class="frame-vignette" aria-hidden="true"></div>
+
+        <section class="startup-card" id="startup-screen" aria-labelledby="game-title">
+          <div class="eyebrow"><span class="eyebrow-line"></span> A SURVIVAL DESCENT</div>
+          <h1 id="game-title">CAVE<br><span>COLLAPSE</span></h1>
+          <p class="intro-copy">The mountain has sealed your way out.<br>Find a way through before it takes everything.</p>
+
+          <div class="loading-block" id="loading-block">
+            <div class="loading-meta">
+              <span id="loading-label">Preparing the descent</span>
+              <span id="loading-percent">0%</span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-label="Game initialization" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loading-progress">
+              <span class="progress-fill" id="progress-fill"></span>
+            </div>
+            <p class="loading-note" id="loading-note" aria-live="polite">Waking the lantern...</p>
+          </div>
+
+          <button class="primary-button" id="begin-button" type="button" hidden>
+            <span>BEGIN DESCENT</span><span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+          <p class="error-message" id="error-message" role="alert" hidden></p>
+          <div class="card-foot"><span>NO WAY BACK UP</span><span>EST. 20XX</span></div>
+        </section>
+
+        <section class="in-game-panel" id="game-screen" aria-live="polite" hidden>
+          <span class="eyebrow"><span class="eyebrow-line"></span> WORLD INITIALIZED</span>
+          <h2>The descent<br>begins here.</h2>
+          <p>The cave is ready for its next chapter.</p>
+          <button class="secondary-button" id="return-button" type="button">RETURN TO TITLE</button>
+        </section>
+
+        <div class="scene-caption" aria-hidden="true">
+          <span>SECTOR 01</span><span class="caption-rule"></span><span>THE ENTRANCE</span>
+        </div>
+      </section>
+
+      <footer class="page-footer">
+        <span>AN UNFINISHED WORLD</span>
+        <span class="footer-center"><span class="status-dot"></span> SYSTEMS NOMINAL</span>
+        <span>HTML5 CANVAS <span class="build-divider">·</span> BUILD 01</span>
+      </footer>
+    </main>
+  </body>
+</html>
