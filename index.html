@@ -39,9 +39,46 @@
             <p class="loading-note" id="loading-note" aria-live="polite">Waking the lantern...</p>
           </div>
 
-          <button class="primary-button" id="begin-button" type="button" hidden>
-            <span>BEGIN DESCENT</span><span class="button-arrow" aria-hidden="true">↗</span>
-          </button>
+          <nav class="menu-view main-menu" id="main-menu" aria-label="Main menu" hidden>
+            <button class="primary-button" id="begin-button" type="button" hidden>
+              <span>PLAY GAME</span><span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+            <div class="menu-secondary-actions">
+              <button class="secondary-button" id="instructions-button" type="button">INSTRUCTIONS</button>
+              <button class="secondary-button" id="controls-button" type="button">CONTROLS</button>
+            </div>
+            <div class="sound-settings">
+              <span class="sound-settings-label">SOUND SETTINGS</span>
+              <button class="secondary-button sound-toggle" id="sound-toggle" type="button" aria-pressed="true" data-enabled="true">
+                <span id="sound-toggle-label">SOUND EFFECTS: ON</span>
+                <span class="sound-indicator" aria-hidden="true"></span>
+              </button>
+            </div>
+          </nav>
+
+          <section class="menu-view menu-detail" id="instructions-view" aria-labelledby="instructions-heading" hidden>
+            <h2 id="instructions-heading" tabindex="-1">INSTRUCTIONS</h2>
+            <ul class="menu-detail-list">
+              <li><strong>Cave Escape:</strong> collect the Torch, Rope, and Pickaxe to unlock the exit.</li>
+              <li><strong>Final Collapse:</strong> survive the 90-second countdown, collect five survival items, and reach the final exit.</li>
+              <li>Watch for hazards and warning markers. Checkpoints help you recover after a restart.</li>
+            </ul>
+            <button class="secondary-button menu-back-button" id="instructions-back-button" type="button">BACK TO MENU</button>
+          </section>
+
+          <section class="menu-view menu-detail" id="controls-view" aria-labelledby="controls-heading" hidden>
+            <h2 id="controls-heading" tabindex="-1">CONTROLS</h2>
+            <ul class="menu-detail-list controls-list">
+              <li><kbd>A</kbd> / <kbd>←</kbd> and <kbd>D</kbd> / <kbd>→</kbd><span>Move</span></li>
+              <li><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Space</kbd><span>Jump</span></li>
+              <li><kbd>Shift</kbd><span>Run</span></li>
+              <li><kbd>S</kbd> / <kbd>↓</kbd><span>Fast-fall</span></li>
+              <li><kbd>E</kbd><span>Collect / interact</span></li>
+              <li><kbd>P</kbd><span>Pause / resume</span></li>
+            </ul>
+            <button class="secondary-button menu-back-button" id="controls-back-button" type="button">BACK TO MENU</button>
+          </section>
+
           <p class="error-message" id="error-message" role="alert" hidden></p>
           <div class="card-foot"><span>NO WAY BACK UP</span><span>EST. 20XX</span></div>
         </section>

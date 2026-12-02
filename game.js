@@ -1830,6 +1830,11 @@
       this.canvas = document.getElementById("game-canvas");
       this.startupScreen = document.getElementById("startup-screen");
       this.gameScreen = document.getElementById("game-screen");
+      this.mainMenu = document.getElementById("main-menu");
+      this.instructionsView = document.getElementById("instructions-view");
+      this.controlsView = document.getElementById("controls-view");
+      this.instructionsHeading = document.getElementById("instructions-heading");
+      this.controlsHeading = document.getElementById("controls-heading");
       this.loadingBlock = document.getElementById("loading-block");
       this.loadingProgress = document.getElementById("loading-progress");
       this.progressFill = document.getElementById("progress-fill");
@@ -1837,6 +1842,12 @@
       this.loadingLabel = document.getElementById("loading-label");
       this.loadingNote = document.getElementById("loading-note");
       this.beginButton = document.getElementById("begin-button");
+      this.instructionsButton = document.getElementById("instructions-button");
+      this.controlsButton = document.getElementById("controls-button");
+      this.instructionsBackButton = document.getElementById("instructions-back-button");
+      this.controlsBackButton = document.getElementById("controls-back-button");
+      this.soundToggle = document.getElementById("sound-toggle");
+      this.soundToggleLabel = document.getElementById("sound-toggle-label");
       this.pauseButton = document.getElementById("pause-button");
       this.returnButton = document.getElementById("return-button");
       this.restartButton = document.getElementById("restart-button");
@@ -1868,6 +1879,8 @@
       this.errorMessage = document.getElementById("error-message");
       this.renderer = new CaveRenderer(this.canvas);
       this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      this.soundEnabled = true;
+      this.menuReturnFocus = null;
       this.audioContext = null;
       this.timerAudioUnavailableWarned = false;
       this.state = {
@@ -1904,6 +1917,10 @@
       this.handleFrame = this.handleFrame.bind(this);
       this.handleStart = this.handleStart.bind(this);
       this.handleRestart = this.handleRestart.bind(this);
+      this.handleInstructions = this.handleInstructions.bind(this);
+      this.handleControls = this.handleControls.bind(this);
+      this.handleMenuBack = this.handleMenuBack.bind(this);
+      this.handleSoundToggle = this.handleSoundToggle.bind(this);
       this.handleContinueLevel2 = this.handleContinueLevel2.bind(this);
       this.handlePause = this.handlePause.bind(this);
       this.handleReturn = this.handleReturn.bind(this);
@@ -1924,6 +1941,11 @@
           if (index === 1) {
             this.beginButton.addEventListener("click", this.handleStart);
             this.restartButton.addEventListener("click", this.handleRestart);
+            this.instructionsButton.addEventListener("click", this.handleInstructions);
+            this.controlsButton.addEventListener("click", this.handleControls);
+            this.instructionsBackButton.addEventListener("click", this.handleMenuBack);
+            this.controlsBackButton.addEventListener("click", this.handleMenuBack);
+            this.soundToggle.addEventListener("click", this.handleSoundToggle);
             this.continueLevel2Button.addEventListener("click", this.handleContinueLevel2);
             this.pauseButton.addEventListener("click", this.handlePause);
             this.returnButton.addEventListener("click", this.handleReturn);
@@ -1931,6 +1953,7 @@
           }
           if (index === BOOT_STEPS.length - 1) {
             this.loadingBlock.hidden = true;
+            this.mainMenu.hidden = false;
             this.beginButton.hidden = false;
             this.startLoop();
           }
@@ -1945,6 +1968,39 @@
       this.loadingPercent.textContent = `${value}%`;
       this.loadingLabel.textContent = label;
       this.loadingNote.textContent = note;
+    }
+
+    handleInstructions() {
+      this.menuReturnFocus = this.instructionsButton;
+      this.mainMenu.hidden = true;
+      this.controlsView.hidden = true;
+      this.instructionsView.hidden = false;
+      this.instructionsHeading.focus();
+    }
+
+    handleControls() {
+      this.menuReturnFocus = this.controlsButton;
+      this.mainMenu.hidden = true;
+      this.instructionsView.hidden = true;
+      this.controlsView.hidden = false;
+      this.controlsHeading.focus();
+    }
+
+    handleMenuBack() {
+      this.instructionsView.hidden = true;
+      this.controlsView.hidden = true;
+      this.mainMenu.hidden = false;
+      const returnFocus = this.menuReturnFocus || this.beginButton;
+      this.menuReturnFocus = null;
+      returnFocus.focus();
+    }
+
+    handleSoundToggle() {
+      this.soundEnabled = !this.soundEnabled;
+      this.soundToggle.setAttribute("aria-pressed", String(this.soundEnabled));
+      this.soundToggle.dataset.enabled = String(this.soundEnabled);
+      this.soundToggleLabel.textContent = `SOUND EFFECTS: ${this.soundEnabled ? "ON" : "OFF"}`;
+      if (this.soundEnabled && this.state.level.number === 2) this.ensureAudioContext();
     }
 
     startLoop() {
@@ -2183,6 +2239,7 @@
     }
 
     playTimerWarningSound(critical) {
+      if (!this.soundEnabled) return;
       const context = this.ensureAudioContext();
       if (!context) {
         if (!this.timerAudioUnavailableWarned) {
@@ -2763,7 +2820,7 @@
       const world = this.getWorld();
       this.state.mode = "playing";
       this.state.elapsed = 0;
-      if (levelNumber === 2) this.ensureAudioContext();
+      if (levelNumber === 2 && this.soundEnabled) this.ensureAudioContext();
       this.state.level.complete = false;
       this.state.level.gameOver = false;
       this.state.level.gameOverReason = null;
@@ -2844,6 +2901,10 @@
     handleReturn() {
       this.state.mode = "title";
       this.state.collectionEffect = null;
+      this.instructionsView.hidden = true;
+      this.controlsView.hidden = true;
+      this.mainMenu.hidden = false;
+      this.menuReturnFocus = null;
       this.resetCollapseState();
       this.clearInput();
       this.stopLoop();
@@ -2968,6 +3029,7 @@
     }
 
     playCollectionSound() {
+      if (!this.soundEnabled) return;
       const context = this.ensureAudioContext();
       if (!context) {
         console.warn("Collection sound effects are unavailable in this browser.");
@@ -3016,6 +3078,17 @@
         event.preventDefault();
         if (!event.repeat && !this.state.input.keys.has(key)) this.interact();
         this.state.input.keys.add(key);
+        return;
+      }
+
+      if (
+        !event.repeat &&
+        key === "escape" &&
+        this.state.mode === "title" &&
+        (!this.instructionsView.hidden || !this.controlsView.hidden)
+      ) {
+        event.preventDefault();
+        this.handleMenuBack();
         return;
       }
 
