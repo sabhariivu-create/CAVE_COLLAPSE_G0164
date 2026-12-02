@@ -7,6 +7,40 @@
     { progress: 100, label: "Ready to descend", note: "All systems are online." }
   ];
 
+  const CAVE_WORLD = {
+    floorY: 0.79,
+    minX: 0.31,
+    maxX: 0.76,
+    playerHalfWidth: 0.018,
+    playerHeight: 0.105,
+    platforms: [
+      [0.04, 0.69, 0.32, 0.055],
+      [0.08, 0.59, 0.16, 0.035],
+      [0.7, 0.7, 0.26, 0.06],
+      [0.79, 0.6, 0.15, 0.04]
+    ],
+    hazards: [[0.41, 0.79, 0.022], [0.68, 0.79, 0.022]]
+  };
+
+  function createPlayer() {
+    return {
+      x: 0.57,
+      y: CAVE_WORLD.floorY,
+      vx: 0,
+      vy: 0,
+      grounded: true,
+      facing: 1,
+      moving: false,
+      animation: "idle",
+      previousAnimation: "idle",
+      animationTime: 0,
+      previousAnimationTime: 0,
+      transition: 1,
+      damageTimer: 0,
+      invulnerability: 0
+    };
+  }
+
   class CaveRenderer {
     constructor(canvas) {
       this.canvas = canvas;
@@ -86,6 +120,7 @@
       this.drawTorchGlow(ctx, w, h, elapsed);
       this.drawPlatforms(ctx, w, h);
       this.drawFloor(ctx, w, h);
+      this.drawHazards(ctx, w, h);
       this.drawStalagmites(ctx, w, h);
       this.drawCrystals(ctx, w, h, elapsed);
       this.drawTorches(ctx, w, h, elapsed);
@@ -287,14 +322,7 @@
     }
 
     drawPlatforms(ctx, w, h) {
-      const platforms = [
-        [0.04, 0.69, 0.27, 0.055],
-        [0.08, 0.59, 0.16, 0.035],
-        [0.7, 0.7, 0.26, 0.06],
-        [0.79, 0.6, 0.15, 0.04]
-      ];
-
-      platforms.forEach(([x, y, width, height], index) => {
+      CAVE_WORLD.platforms.forEach(([x, y, width, height], index) => {
         const left = w * x;
         const top = h * y;
         const span = w * width;
@@ -327,7 +355,7 @@
     }
 
     drawFloor(ctx, w, h) {
-      const floorY = h * 0.79;
+      const floorY = h * CAVE_WORLD.floorY;
       const floor = ctx.createLinearGradient(0, floorY, 0, h);
       floor.addColorStop(0, "#303a2e");
       floor.addColorStop(0.22, "#202a21");
@@ -359,6 +387,33 @@
       ctx.moveTo(w * 0.81, h * 0.84);
       ctx.lineTo(w * 0.85, h * 0.86);
       ctx.stroke();
+    }
+
+    drawHazards(ctx, w, h) {
+      CAVE_WORLD.hazards.forEach(([x, y, radius], index) => {
+        const centerX = w * x;
+        const baseY = h * (y + 0.015);
+        const halfWidth = w * radius;
+        const height = h * (index === 0 ? 0.038 : 0.045);
+        ctx.fillStyle = "#202a21";
+        ctx.beginPath();
+        ctx.moveTo(centerX - halfWidth, baseY);
+        ctx.lineTo(centerX - halfWidth * 0.64, baseY - height * 0.6);
+        ctx.lineTo(centerX - halfWidth * 0.18, baseY - height * 0.42);
+        ctx.lineTo(centerX + halfWidth * 0.22, baseY - height);
+        ctx.lineTo(centerX + halfWidth * 0.53, baseY - height * 0.36);
+        ctx.lineTo(centerX + halfWidth, baseY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(172, 188, 137, 0.32)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(centerX - halfWidth * 0.56, baseY - height * 0.59);
+        ctx.lineTo(centerX - halfWidth * 0.18, baseY - height * 0.42);
+        ctx.lineTo(centerX + halfWidth * 0.22, baseY - height);
+        ctx.stroke();
+      });
     }
 
     drawStalagmites(ctx, w, h) {
@@ -499,46 +554,235 @@
       ctx.restore();
     }
 
+    poseFor(animation, time) {
+      if (animation === "walking" || animation === "running") {
+        const running = animation === "running";
+        const cycle = Math.sin(time * (running ? 13 : 8));
+        return {
+          bob: Math.abs(cycle) * (running ? 2.5 : 1.5),
+          lean: running ? 0.14 : 0.035,
+          armSwing: cycle * (running ? 0.48 : 0.3),
+          legSwing: cycle * (running ? 0.58 : 0.38),
+          armRaise: 0,
+          tuck: 0,
+          tilt: 0,
+          shake: 0
+        };
+      }
+
+      if (animation === "jumping") {
+        return { bob: 0, lean: 0.06, armSwing: 0, legSwing: 0, armRaise: 0.86, tuck: 0.78, tilt: -0.04, shake: 0 };
+      }
+      if (animation === "falling") {
+        return { bob: 0, lean: -0.035, armSwing: 0.18, legSwing: 0.12, armRaise: 0.62, tuck: 0.3, tilt: 0.13, shake: 0 };
+      }
+      if (animation === "damage") {
+        return {
+          bob: 0,
+          lean: -0.2,
+          armSwing: 0,
+          legSwing: 0.1,
+          armRaise: 0.34,
+          tuck: 0.12,
+          tilt: 0,
+          shake: Math.sin(time * 42) * 2.8
+        };
+      }
+
+      return {
+        bob: Math.sin(time * 2.2) * 0.8,
+        lean: 0,
+        armSwing: Math.sin(time * 1.8) * 0.035,
+        legSwing: 0,
+        armRaise: 0,
+        tuck: 0,
+        tilt: 0,
+        shake: 0
+      };
+    }
+
+    drawExplorerArm(ctx, side, swing, raise) {
+      ctx.save();
+      ctx.translate(side * 13, -52);
+      ctx.rotate(-side * swing - side * raise * 1.9);
+      ctx.lineCap = "round";
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "#526044";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(side * 2, 12);
+      ctx.lineTo(side * 1.5, 22);
+      ctx.stroke();
+      ctx.strokeStyle = "#8b9368";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(side * 2, 12);
+      ctx.lineTo(side * 1.5, 17);
+      ctx.stroke();
+      ctx.fillStyle = "#c5a475";
+      ctx.beginPath();
+      ctx.ellipse(side * 1.5, 23, 3.5, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawExplorerLeg(ctx, side, swing, tuck) {
+      ctx.save();
+      ctx.translate(side * 6, -25);
+      ctx.rotate(side * swing + tuck * 0.62);
+      ctx.fillStyle = "#30392f";
+      ctx.beginPath();
+      ctx.moveTo(-4.5, -2);
+      ctx.lineTo(4.5, -2);
+      ctx.lineTo(5, 12);
+      ctx.lineTo(3.5, 21);
+      ctx.lineTo(-4, 21);
+      ctx.lineTo(-5, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#a19a69";
+      ctx.fillRect(-4, 7, 8, 2.5);
+      ctx.fillStyle = "#171d18";
+      ctx.beginPath();
+      ctx.moveTo(-4, 18);
+      ctx.lineTo(3.5, 18);
+      ctx.lineTo(8, 22);
+      ctx.lineTo(7, 25);
+      ctx.lineTo(-6, 25);
+      ctx.lineTo(-8, 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(198, 187, 132, 0.48)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-4, 23);
+      ctx.lineTo(6, 23);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     drawExplorer(ctx, w, h, player, elapsed) {
       const x = w * player.x;
       const y = h * player.y;
       const scale = Math.min(w / 900, h / 560, 1.15);
-      const bob = player.moving ? Math.sin(elapsed * 12) * 2 * scale : 0;
-      const beam = ctx.createRadialGradient(x, y - 40 * scale, 0, x, y - 40 * scale, h * 0.48);
-      beam.addColorStop(0, "rgba(213, 237, 150, 0.18)");
+      const from = this.poseFor(player.previousAnimation, player.previousAnimationTime);
+      const to = this.poseFor(player.animation, player.animationTime);
+      const blend = player.transition * player.transition * (3 - 2 * player.transition);
+      const pose = {};
+      Object.keys(to).forEach((key) => {
+        pose[key] = from[key] + (to[key] - from[key]) * blend;
+      });
+
+      ctx.fillStyle = "rgba(5, 8, 6, 0.36)";
+      ctx.beginPath();
+      ctx.ellipse(x, y + 3 * scale, 21 * scale, 5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const lampX = x + player.facing * 6 * scale;
+      const lampY = y - 71 * scale;
+      const beam = ctx.createRadialGradient(lampX, lampY, 0, lampX, lampY, h * 0.42);
+      beam.addColorStop(0, "rgba(213, 237, 150, 0.2)");
       beam.addColorStop(1, "rgba(213, 237, 150, 0)");
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(x, y - 40 * scale);
-      ctx.lineTo(x - w * 0.31, h * 0.25);
-      ctx.lineTo(x + w * 0.33, h * 0.25);
+      ctx.moveTo(lampX, lampY);
+      ctx.lineTo(x - w * 0.24, h * 0.2);
+      ctx.lineTo(x + w * 0.27, h * 0.2);
       ctx.closePath();
       ctx.fill();
 
       ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(scale, scale);
-      ctx.fillStyle = "#0e130f";
+      ctx.translate(x + pose.shake * scale, y - pose.bob);
+      ctx.scale(scale * player.facing, scale);
+      ctx.rotate(pose.tilt + pose.lean);
+
+      ctx.fillStyle = "#3e4a39";
       ctx.beginPath();
-      ctx.ellipse(0, 3 + bob, 13, 16, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-17, 23 + bob);
-      ctx.quadraticCurveTo(0, 11 + bob, 17, 23 + bob);
-      ctx.lineTo(21, 65 + bob);
-      ctx.lineTo(11, 68 + bob);
-      ctx.lineTo(8, 43 + bob);
-      ctx.lineTo(5, 76 + bob);
-      ctx.lineTo(-7, 76 + bob);
-      ctx.lineTo(-9, 44 + bob);
-      ctx.lineTo(-14, 68 + bob);
-      ctx.lineTo(-24, 65 + bob);
+      ctx.moveTo(9, -53);
+      ctx.lineTo(20, -50);
+      ctx.lineTo(21, -32);
+      ctx.lineTo(8, -30);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = "#d3f36b";
+      ctx.fillStyle = "#a39a67";
+      ctx.fillRect(12, -48, 7, 2);
+      ctx.fillStyle = "#20271f";
+      ctx.fillRect(13, -43, 6, 8);
+
+      this.drawExplorerLeg(ctx, -1, pose.legSwing, pose.tuck);
+      this.drawExplorerLeg(ctx, 1, -pose.legSwing, pose.tuck);
+
+      ctx.fillStyle = "#46543e";
       ctx.beginPath();
-      ctx.arc(5, -2, 2.2, 0, Math.PI * 2);
+      ctx.moveTo(-13, -54);
+      ctx.quadraticCurveTo(-8, -60, 0, -59);
+      ctx.quadraticCurveTo(10, -59, 14, -53);
+      ctx.lineTo(12, -31);
+      ctx.quadraticCurveTo(0, -26, -13, -32);
+      ctx.closePath();
       ctx.fill();
+
+      ctx.fillStyle = "#68734d";
+      ctx.beginPath();
+      ctx.moveTo(-7, -55);
+      ctx.lineTo(7, -55);
+      ctx.lineTo(9, -34);
+      ctx.lineTo(0, -31);
+      ctx.lineTo(-8, -35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#b8a86d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -54);
+      ctx.lineTo(0, -34);
+      ctx.moveTo(-7, -49);
+      ctx.lineTo(7, -49);
+      ctx.stroke();
+      ctx.fillStyle = "#d0bd7a";
+      ctx.fillRect(-2, -34, 4, 3);
+
+      this.drawExplorerArm(ctx, -1, pose.armSwing, pose.armRaise);
+      this.drawExplorerArm(ctx, 1, pose.armSwing, pose.armRaise);
+
+      ctx.fillStyle = "#c39a72";
+      ctx.beginPath();
+      ctx.ellipse(0, -65, 8.5, 9.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#232b24";
+      ctx.beginPath();
+      ctx.ellipse(player.facing, -65, 7.5, 5.2, 0, -Math.PI, 0);
+      ctx.fill();
+
+      ctx.fillStyle = "#66734e";
+      ctx.beginPath();
+      ctx.moveTo(-12, -66);
+      ctx.quadraticCurveTo(-13, -80, 0, -81);
+      ctx.quadraticCurveTo(13, -80, 12, -66);
+      ctx.lineTo(8, -63);
+      ctx.lineTo(-9, -63);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#a2a46a";
+      ctx.beginPath();
+      ctx.ellipse(0, -65, 13, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#d5f36b";
+      ctx.beginPath();
+      ctx.arc(player.facing * 7, -72, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff2b0";
+      ctx.beginPath();
+      ctx.arc(player.facing * 7, -72, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (player.animation === "damage" && Math.sin(player.animationTime * 42) > -0.1) {
+        ctx.strokeStyle = "rgba(255, 104, 79, 0.92)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, -43, 19, 27, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -576,8 +820,8 @@
       this.state = {
         mode: "title",
         elapsed: 0,
-        player: { x: 0.57, y: 0.75, moving: false },
-        input: { keys: new Set() }
+        player: createPlayer(),
+        input: { keys: new Set(), jumpQueued: false }
       };
       this.frameHandle = null;
       this.lastFrameTime = 0;
@@ -645,21 +889,152 @@
       if (!this.reducedMotion) this.state.elapsed += delta;
       if (this.state.mode !== "playing") return;
 
+      const player = this.state.player;
       const keys = this.state.input.keys;
-      let horizontal = Number(keys.has("arrowright") || keys.has("d")) -
-        Number(keys.has("arrowleft") || keys.has("a"));
-      let vertical = Number(keys.has("arrowdown") || keys.has("s")) -
-        Number(keys.has("arrowup") || keys.has("w"));
-      const magnitude = Math.hypot(horizontal, vertical);
-      this.state.player.moving = magnitude > 0;
+      player.damageTimer = Math.max(0, player.damageTimer - delta);
+      player.invulnerability = Math.max(0, player.invulnerability - delta);
 
-      if (magnitude > 0) {
-        horizontal /= magnitude;
-        vertical /= magnitude;
-        const speed = 0.32 * delta;
-        this.state.player.x = Math.max(0.34, Math.min(0.72, this.state.player.x + horizontal * speed));
-        this.state.player.y = Math.max(0.48, Math.min(0.78, this.state.player.y + vertical * speed));
+      const direction = Number(keys.has("arrowright") || keys.has("d")) -
+        Number(keys.has("arrowleft") || keys.has("a"));
+      if (direction) player.facing = direction;
+      const running = keys.has("shift");
+      const targetVelocity = direction * (running ? 0.62 : 0.38);
+      if (player.damageTimer > 0) {
+        player.vx *= Math.max(0, 1 - delta * 3);
+      } else {
+        player.vx += (targetVelocity - player.vx) * Math.min(1, delta * 12);
       }
+
+      if (player.grounded && !this.hasPlatformSupport(player)) {
+        player.grounded = false;
+      }
+      if (this.state.input.jumpQueued) {
+        if (player.grounded && player.damageTimer === 0) {
+          player.vy = -1.02;
+          player.grounded = false;
+        }
+        this.state.input.jumpQueued = false;
+      }
+
+      const previousX = player.x;
+      const halfWidth = CAVE_WORLD.playerHalfWidth;
+      player.x += player.vx * delta;
+      const minX = CAVE_WORLD.minX + halfWidth;
+      const maxX = CAVE_WORLD.maxX - halfWidth;
+      if (player.x < minX || player.x > maxX) {
+        player.x = Math.max(minX, Math.min(maxX, player.x));
+        player.vx = 0;
+      }
+      this.resolvePlatformSides(player, previousX);
+
+      const previousY = player.y;
+      if (!player.grounded) {
+        const fastFall = keys.has("arrowdown") || keys.has("s");
+        player.vy += 2.5 * delta * (fastFall ? 1.8 : 1);
+      } else {
+        player.vy = 0;
+      }
+      let nextY = player.y + player.vy * delta;
+      let landingY = null;
+
+      if (player.vy >= 0) {
+        CAVE_WORLD.platforms.forEach(([x, y, width]) => {
+          const overlapsX = player.x + halfWidth > x && player.x - halfWidth < x + width;
+          if (overlapsX && previousY <= y && nextY >= y && (landingY === null || y < landingY)) {
+            landingY = y;
+          }
+        });
+        if (
+          previousY <= CAVE_WORLD.floorY &&
+          nextY >= CAVE_WORLD.floorY &&
+          (landingY === null || CAVE_WORLD.floorY < landingY)
+        ) {
+          landingY = CAVE_WORLD.floorY;
+        }
+      } else {
+        CAVE_WORLD.platforms.forEach(([x, y, width, height]) => {
+          const overlapsX = player.x + halfWidth > x && player.x - halfWidth < x + width;
+          const underside = y + height;
+          if (
+            overlapsX &&
+            previousY - CAVE_WORLD.playerHeight >= underside &&
+            nextY - CAVE_WORLD.playerHeight <= underside
+          ) {
+            nextY = underside + CAVE_WORLD.playerHeight;
+            player.vy = 0;
+          }
+        });
+      }
+
+      if (landingY !== null) {
+        nextY = landingY;
+        player.vy = 0;
+        player.grounded = true;
+      } else {
+        player.grounded = false;
+      }
+      player.y = nextY;
+
+      if (player.grounded && player.invulnerability === 0) {
+        const hazard = CAVE_WORLD.hazards.find(([x, y, radius]) =>
+          Math.abs(player.y - y) < 0.025 && Math.abs(player.x - x) < radius + halfWidth
+        );
+        if (hazard) this.damagePlayer(player, hazard[0]);
+      }
+
+      player.moving = Math.abs(player.vx) > 0.035;
+      const animation = player.damageTimer > 0
+        ? "damage"
+        : !player.grounded
+          ? player.vy < 0 ? "jumping" : "falling"
+          : Math.abs(player.vx) > 0.46
+            ? "running"
+            : player.moving ? "walking" : "idle";
+
+      if (animation !== player.animation) {
+        player.previousAnimation = player.animation;
+        player.previousAnimationTime = player.animationTime;
+        player.animation = animation;
+        player.animationTime = 0;
+        player.transition = 0;
+      } else {
+        player.animationTime += delta;
+        player.transition = Math.min(1, player.transition + delta * 8);
+      }
+    }
+
+    hasPlatformSupport(player) {
+      if (player.y >= CAVE_WORLD.floorY - 0.002) return true;
+      return CAVE_WORLD.platforms.some(([x, y, width]) =>
+        Math.abs(player.y - y) < 0.002 &&
+        player.x + CAVE_WORLD.playerHalfWidth > x &&
+        player.x - CAVE_WORLD.playerHalfWidth < x + width
+      );
+    }
+
+    resolvePlatformSides(player, previousX) {
+      const halfWidth = CAVE_WORLD.playerHalfWidth;
+      const bodyTop = player.y - CAVE_WORLD.playerHeight;
+      CAVE_WORLD.platforms.forEach(([x, y, width, height]) => {
+        const overlapsY = player.y > y + 0.002 && bodyTop < y + height;
+        if (!overlapsY) return;
+
+        if (player.vx > 0 && previousX + halfWidth <= x && player.x + halfWidth > x) {
+          player.x = x - halfWidth;
+          player.vx = 0;
+        } else if (player.vx < 0 && previousX - halfWidth >= x + width && player.x - halfWidth < x + width) {
+          player.x = x + width + halfWidth;
+          player.vx = 0;
+        }
+      });
+    }
+
+    damagePlayer(player, hazardX) {
+      player.damageTimer = 0.62;
+      player.invulnerability = 1.1;
+      player.vx = player.x < hazardX ? -0.2 : 0.2;
+      player.vy = -0.3;
+      player.grounded = false;
     }
 
     render() {
@@ -674,7 +1049,7 @@
     handleStart() {
       this.state.mode = "playing";
       this.state.elapsed = 0;
-      this.state.player = { x: 0.57, y: 0.75, moving: false };
+      this.state.player = createPlayer();
       this.clearInput();
       this.startupScreen.hidden = true;
       this.gameScreen.hidden = false;
@@ -707,7 +1082,7 @@
       this.gameHeading.textContent = paused ? "Descent paused." : "The descent begins here.";
       this.gameMessage.textContent = paused
         ? "Take a breath. Resume when you are ready."
-        : "Move with WASD or the arrow keys. Press P or Space to pause.";
+        : "A/D move, Shift run, W/Up jump. Avoid sharp rocks. P/Space pauses.";
       this.pauseButton.textContent = paused ? "RESUME DESCENT" : "PAUSE DESCENT";
     }
 
@@ -730,10 +1105,23 @@
 
     handleKeyDown(event) {
       const key = event.key.toLowerCase();
-      const movementKeys = ["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"];
+      const movementKeys = ["arrowdown", "arrowleft", "arrowright", "a", "d", "s"];
+      const jumpKeys = ["arrowup", "w"];
+
+      if (this.state.mode === "playing" && jumpKeys.includes(key)) {
+        event.preventDefault();
+        if (!this.state.input.keys.has(key)) this.state.input.jumpQueued = true;
+        this.state.input.keys.add(key);
+        return;
+      }
 
       if (this.state.mode === "playing" && movementKeys.includes(key)) {
         event.preventDefault();
+        this.state.input.keys.add(key);
+        return;
+      }
+
+      if (this.state.mode === "playing" && key === "shift") {
         this.state.input.keys.add(key);
         return;
       }
@@ -756,6 +1144,7 @@
 
     clearInput() {
       this.state.input.keys.clear();
+      this.state.input.jumpQueued = false;
       this.state.player.moving = false;
     }
 
