@@ -3066,7 +3066,7 @@
       const touchInput = this.supportsTouchControls();
       const controlsHint = touchInput
         ? "Hold the arrows to move; tap JUMP to leap and USE to interact."
-        : "A/D or arrows move, W/Up/Space jump, Shift run, S/Down fall, E interact, P pause.";
+        : "A/D or arrows move, W/Up/Space jump, Shift run, S/Down fall, E interact, Esc/P pause.";
       this.levelBadge.textContent = `LEVEL ${this.state.level.number} / SURVIVAL / ${world.difficulty}`;
       this.gameHeading.textContent = victory
         ? "VICTORY"
@@ -3491,7 +3491,7 @@
       if (
         (this.state.mode === "playing" || this.state.mode === "paused") &&
         !event.repeat &&
-        key === "p"
+        (key === "p" || key === "escape")
       ) {
         event.preventDefault();
         this.handlePause();

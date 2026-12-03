@@ -36,7 +36,7 @@ Gameplay pauses automatically when the browser tab becomes hidden, so the Level 
 | Jump | `W` / `↑` / `Space` | Tap **JUMP** |
 | Fast-fall | `S` / `↓` | — |
 | Collect / interact | `E` | Tap **USE** |
-| Pause / resume | `P` or **Pause Descent** | Tap **Pause Descent** |
+| Pause / resume | `Esc`, `P`, or **Pause Descent** | Tap **Pause Descent** |
 
 On touch-sized screens the on-screen arrows are hold controls; **JUMP** and **USE** are tap controls. Gameplay prevents page scrolling while those controls are active.
 
