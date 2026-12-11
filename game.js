@@ -18,7 +18,7 @@
     playing: ["paused", "completed", "victory", "gameover", "title"],
     paused: ["playing", "title"],
     completed: ["playing", "title"],
-    victory: ["title"],
+    victory: ["playing", "title"],
     gameover: ["playing", "title"]
   };
 
@@ -127,19 +127,166 @@
     ]
   };
 
+  const CRYSTAL_CAVERNS_WORLD = {
+    name: "THE CRYSTAL CAVERNS",
+    difficulty: "ADVANCED",
+    objective: "Charge the ancient portal with four crystal cores.",
+    itemLabel: "crystal cores",
+    exitLabel: "Reach the crystal portal and press E.",
+    exitType: "portal",
+    theme: { background: "#111b2b", mid: "#263c56", glow: "#58c9e8", floor: "#26364a" },
+    floorY: 0.89,
+    minX: 0.045,
+    maxX: 0.955,
+    start: { x: 0.08, y: 0.89 },
+    exit: { x: 0.93, y: 0.89, radiusX: 0.04, radiusY: 0.05 },
+    safeZones: [{ x: 0.045, y: 0.89, width: 0.12 }, { x: 0.43, y: 0.89, width: 0.1 }, { x: 0.78, y: 0.89, width: 0.1 }],
+    checkpoints: [{ x: 0.08, y: 0.89, label: "GEMFALL ENTRY" }, { x: 0.48, y: 0.89, label: "SHARD BRIDGE" }, { x: 0.81, y: 0.89, label: "PORTAL RIDGE" }],
+    playerHalfWidth: 0.018,
+    playerHeight: 0.105,
+    platforms: [[0.17, 0.73, 0.11, 0.03], [0.39, 0.59, 0.1, 0.028], [0.62, 0.68, 0.1, 0.028], [0.79, 0.54, 0.09, 0.028]],
+    movingPlatforms: [
+      { id: "shard-drift", x: 0.3, y: 0.68, width: 0.085, height: 0.026, amplitudeX: 0.045, amplitudeY: 0.035, speed: 1.25, phase: 0.5 },
+      { id: "geode-lift", x: 0.72, y: 0.62, width: 0.08, height: 0.026, amplitudeX: 0.025, amplitudeY: 0.055, speed: 1.5, phase: 2 }
+    ],
+    collapsingPlatforms: [{ id: "glass-ledge", platformIndex: 1, warningDuration: 0.9, fallSpeed: 3, recovery: 1.8 }],
+    movingObstacles: [{ id: "crystal-wheel", minX: 0.52, maxX: 0.61, y: 0.86, radiusX: 0.02, radiusY: 0.03, speed: 0.24, warningDuration: 0.7, initialDelay: 0.4 }],
+    survivalItems: [
+      { id: "geode-core-a", name: "Azure Core", x: 0.22, y: 0.73, radiusX: 0.07, radiusY: 0.16, color: "#61d9f3" },
+      { id: "geode-core-b", name: "Violet Core", x: 0.35, y: 0.68, radiusX: 0.07, radiusY: 0.17, color: "#bd8cff" },
+      { id: "geode-core-c", name: "Rose Core", x: 0.67, y: 0.68, radiusX: 0.07, radiusY: 0.17, color: "#ff83c4" },
+      { id: "geode-core-d", name: "Sunstone Core", x: 0.83, y: 0.54, radiusX: 0.07, radiusY: 0.18, color: "#ffd26e" }
+    ],
+    hazards: [[0.27, 0.89, 0.025], [0.49, 0.89, 0.028], [0.74, 0.89, 0.03]],
+    collapseZones: [
+      { x: 0.43, ceilingY: 0.08, impactY: 0.59, radiusX: 0.025, radiusY: 0.028, triggerRadius: 0.14, triggerHeight: 0.23, warningDuration: 0.85, fallSpeed: 2.3, cooldown: 2.7 },
+      { x: 0.76, ceilingY: 0.06, impactY: 0.54, radiusX: 0.025, radiusY: 0.028, triggerRadius: 0.14, triggerHeight: 0.24, warningDuration: 0.8, fallSpeed: 2.5, cooldown: 2.4 }
+    ]
+  };
+
+  const LAVA_CHAMBER_WORLD = {
+    name: "THE LAVA CHAMBER",
+    difficulty: "EXPERT",
+    objective: "Recover four heat-shield tools and open the magma gate.",
+    itemLabel: "heat-shield tools",
+    exitLabel: "Reach the magma gate and press E.",
+    exitType: "gate",
+    theme: { background: "#241317", mid: "#54241d", glow: "#ff7138", floor: "#40201a" },
+    floorY: 0.89,
+    minX: 0.045,
+    maxX: 0.955,
+    start: { x: 0.08, y: 0.89 },
+    exit: { x: 0.93, y: 0.89, radiusX: 0.04, radiusY: 0.05 },
+    safeZones: [{ x: 0.045, y: 0.89, width: 0.1 }, { x: 0.42, y: 0.89, width: 0.09 }, { x: 0.77, y: 0.89, width: 0.09 }],
+    checkpoints: [{ x: 0.08, y: 0.89, label: "ASH LANDING" }, { x: 0.46, y: 0.89, label: "BASALT SPINE" }, { x: 0.81, y: 0.89, label: "MAGMA GATE" }],
+    playerHalfWidth: 0.018,
+    playerHeight: 0.105,
+    platforms: [[0.18, 0.69, 0.09, 0.027], [0.37, 0.57, 0.085, 0.027], [0.58, 0.67, 0.09, 0.027], [0.78, 0.55, 0.09, 0.027]],
+    movingPlatforms: [
+      { id: "basalt-drifter", x: 0.29, y: 0.69, width: 0.075, height: 0.025, amplitudeX: 0.035, amplitudeY: 0.035, speed: 1.55, phase: 1 },
+      { id: "magma-step", x: 0.69, y: 0.64, width: 0.075, height: 0.025, amplitudeX: 0.03, amplitudeY: 0.045, speed: 1.8, phase: 2.5 }
+    ],
+    collapsingPlatforms: [
+      { id: "cinder-bridge", platformIndex: 1, warningDuration: 0.7, fallSpeed: 3.5, recovery: 1.6 },
+      { id: "ember-shelf", platformIndex: 3, warningDuration: 0.7, fallSpeed: 3.7, recovery: 1.5 }
+    ],
+    movingObstacles: [
+      { id: "fire-wheel-west", minX: 0.28, maxX: 0.35, y: 0.86, radiusX: 0.022, radiusY: 0.032, speed: 0.28, warningDuration: 0.55, initialDelay: 0 },
+      { id: "fire-wheel-east", minX: 0.64, maxX: 0.71, y: 0.86, radiusX: 0.022, radiusY: 0.032, speed: 0.3, warningDuration: 0.55, initialDelay: 0.3 }
+    ],
+    survivalItems: [
+      { id: "lava-boots", name: "Basalt Boots", x: 0.21, y: 0.69, radiusX: 0.07, radiusY: 0.18, color: "#ff9b55" },
+      { id: "heat-cloak", name: "Heat Cloak", x: 0.4, y: 0.57, radiusX: 0.07, radiusY: 0.2, color: "#ff6651" },
+      { id: "steam-valve", name: "Steam Valve", x: 0.61, y: 0.67, radiusX: 0.07, radiusY: 0.18, color: "#ffd36e" },
+      { id: "obsidian-key", name: "Obsidian Key", x: 0.82, y: 0.55, radiusX: 0.07, radiusY: 0.2, color: "#d7a1ff" }
+    ],
+    lavaPools: [[0.31, 0.89, 0.055], [0.53, 0.89, 0.06], [0.72, 0.89, 0.055]],
+    hazards: [[0.31, 0.89, 0.055], [0.53, 0.89, 0.06], [0.72, 0.89, 0.055]],
+    collapseZones: [
+      { x: 0.39, ceilingY: 0.07, impactY: 0.57, radiusX: 0.027, radiusY: 0.03, triggerRadius: 0.14, triggerHeight: 0.25, warningDuration: 0.65, fallSpeed: 2.9, cooldown: 2 },
+      { x: 0.8, ceilingY: 0.06, impactY: 0.55, radiusX: 0.027, radiusY: 0.03, triggerRadius: 0.13, triggerHeight: 0.25, warningDuration: 0.6, fallSpeed: 3, cooldown: 1.8 }
+    ]
+  };
+
+  const FINAL_ESCAPE_WORLD = {
+    name: "THE FINAL COLLAPSE",
+    difficulty: "EXTREME",
+    challengeSeconds: 75,
+    objective: "Collect five escape charges and reach the lift before the cave seals.",
+    itemLabel: "escape charges",
+    exitLabel: "Reach the escape lift and press E.",
+    exitType: "lift",
+    theme: { background: "#17131d", mid: "#392338", glow: "#ff7c68", floor: "#30232d" },
+    floorY: 0.9,
+    minX: 0.04,
+    maxX: 0.96,
+    start: { x: 0.075, y: 0.9 },
+    exit: { x: 0.94, y: 0.9, radiusX: 0.038, radiusY: 0.05 },
+    safeZones: [{ x: 0.04, y: 0.9, width: 0.09 }, { x: 0.43, y: 0.9, width: 0.08 }, { x: 0.78, y: 0.9, width: 0.08 }],
+    checkpoints: [{ x: 0.075, y: 0.9, label: "LAST SAFE ROOM" }, { x: 0.47, y: 0.9, label: "BROKEN SPAN" }, { x: 0.81, y: 0.9, label: "ASCENT LIFT" }],
+    playerHalfWidth: 0.018,
+    playerHeight: 0.105,
+    platforms: [[0.14, 0.72, 0.075, 0.025], [0.35, 0.55, 0.07, 0.024], [0.57, 0.69, 0.07, 0.024], [0.77, 0.52, 0.07, 0.024], [0.87, 0.73, 0.055, 0.024]],
+    movingPlatforms: [
+      { id: "last-lift-west", x: 0.25, y: 0.63, width: 0.07, height: 0.024, amplitudeX: 0.04, amplitudeY: 0.055, speed: 1.8, phase: 0.2 },
+      { id: "last-lift-east", x: 0.68, y: 0.61, width: 0.07, height: 0.024, amplitudeX: 0.035, amplitudeY: 0.06, speed: 2, phase: 1.7 }
+    ],
+    collapsingPlatforms: [
+      { id: "last-ledge-west", platformIndex: 1, warningDuration: 0.55, fallSpeed: 4, recovery: 1.3 },
+      { id: "last-ledge-east", platformIndex: 3, warningDuration: 0.55, fallSpeed: 4.2, recovery: 1.2 }
+    ],
+    movingObstacles: [
+      { id: "boulder-west", minX: 0.2, maxX: 0.29, y: 0.87, radiusX: 0.025, radiusY: 0.035, speed: 0.33, warningDuration: 0.4, initialDelay: 0 },
+      { id: "boulder-east", minX: 0.62, maxX: 0.73, y: 0.87, radiusX: 0.025, radiusY: 0.035, speed: 0.36, warningDuration: 0.4, initialDelay: 0.2 }
+    ],
+    survivalItems: [
+      { id: "escape-charge-a", name: "Escape Charge I", x: 0.17, y: 0.72, radiusX: 0.065, radiusY: 0.18, color: "#ff9c6e" },
+      { id: "escape-charge-b", name: "Escape Charge II", x: 0.25, y: 0.63, radiusX: 0.065, radiusY: 0.18, color: "#f8d36f" },
+      { id: "escape-charge-c", name: "Escape Charge III", x: 0.6, y: 0.69, radiusX: 0.065, radiusY: 0.18, color: "#e795ff" },
+      { id: "escape-charge-d", name: "Escape Charge IV", x: 0.68, y: 0.61, radiusX: 0.065, radiusY: 0.19, color: "#8fe8d2" },
+      { id: "escape-charge-e", name: "Escape Charge V", x: 0.89, y: 0.73, radiusX: 0.06, radiusY: 0.18, color: "#fff18a" }
+    ],
+    hazards: [[0.32, 0.9, 0.035], [0.5, 0.9, 0.04], [0.74, 0.9, 0.04], [0.84, 0.9, 0.035]],
+    collapseZones: [
+      { x: 0.3, ceilingY: 0.05, impactY: 0.63, radiusX: 0.03, radiusY: 0.032, triggerRadius: 0.14, triggerHeight: 0.27, warningDuration: 0.5, fallSpeed: 3.4, cooldown: 1.6 },
+      { x: 0.56, ceilingY: 0.04, impactY: 0.69, radiusX: 0.03, radiusY: 0.032, triggerRadius: 0.14, triggerHeight: 0.23, warningDuration: 0.45, fallSpeed: 3.7, cooldown: 1.4 },
+      { x: 0.83, ceilingY: 0.05, impactY: 0.52, radiusX: 0.03, radiusY: 0.032, triggerRadius: 0.13, triggerHeight: 0.28, warningDuration: 0.42, fallSpeed: 4, cooldown: 1.2 }
+    ]
+  };
+
+  const LEVEL_WORLDS = [CAVE_WORLD, FINAL_COLLAPSE_WORLD, CRYSTAL_CAVERNS_WORLD, LAVA_CHAMBER_WORLD, FINAL_ESCAPE_WORLD];
+
   function worldFor(levelNumber) {
-    return levelNumber === 2 ? FINAL_COLLAPSE_WORLD : CAVE_WORLD;
+    return LEVEL_WORLDS[levelNumber - 1] || CAVE_WORLD;
   }
 
   function requiredItemsForLevel(levelNumber) {
-    return levelNumber === 2 ? FINAL_COLLAPSE_WORLD.survivalItems : CAVE_WORLD.tools;
+    const world = worldFor(levelNumber);
+    return world.survivalItems || world.tools;
   }
 
   function createInventory() {
-    return CAVE_WORLD.tools.concat(FINAL_COLLAPSE_WORLD.survivalItems).reduce((inventory, item) => {
+    return LEVEL_WORLDS.flatMap((world) => world.survivalItems || world.tools).reduce((inventory, item) => {
       inventory[item.id] = false;
       return inventory;
     }, {});
+  }
+
+  function readUnlockedLevel() {
+    try {
+      return Math.max(1, Math.min(LEVEL_WORLDS.length, Number(window.localStorage.getItem("cave-collapse-unlocked-level")) || 1));
+    } catch (error) {
+      console.warn("Level progress could not be loaded from this browser.", error);
+      return 1;
+    }
+  }
+
+  function saveUnlockedLevel(levelNumber) {
+    try {
+      window.localStorage.setItem("cave-collapse-unlocked-level", String(levelNumber));
+    } catch (error) {
+      console.warn("Level progress could not be saved in this browser.", error);
+    }
   }
 
   function hasCollectedRequiredItems(state) {
@@ -319,6 +466,12 @@
         ctx.restore();
         return;
       }
+      if (state.level.number >= 3) {
+        this.drawExpeditionScene(ctx, w, h, state);
+        this.drawDamageVignette(ctx, w, h, state.healthDamageTimer);
+        ctx.restore();
+        return;
+      }
 
       this.drawDepthLayers(ctx, w, h);
       this.drawCaveWalls(ctx, w, h);
@@ -340,6 +493,42 @@
       this.drawMotes(ctx, elapsed);
       this.drawDamageVignette(ctx, w, h, state.healthDamageTimer);
       ctx.restore();
+    }
+
+    drawExpeditionScene(ctx, w, h, state) {
+      const theme = worldFor(state.level.number).theme;
+      const atmosphere = ctx.createLinearGradient(0, 0, w * 0.72, h);
+      atmosphere.addColorStop(0, theme.background);
+      atmosphere.addColorStop(0.52, theme.mid);
+      atmosphere.addColorStop(1, "#090b10");
+      ctx.fillStyle = atmosphere;
+      ctx.fillRect(0, 0, w, h);
+
+      const glow = ctx.createRadialGradient(w * 0.58, h * 0.48, 0, w * 0.58, h * 0.48, Math.max(w, h) * 0.65);
+      glow.addColorStop(0, `${theme.glow}35`);
+      glow.addColorStop(1, `${theme.glow}00`);
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      this.drawDepthLayers(ctx, w, h);
+      this.drawCaveWalls(ctx, w, h);
+      this.drawStalactites(ctx, w, h);
+      this.drawPlatforms(ctx, w, h, state);
+      this.drawFloor(ctx, w, h, state);
+      this.drawLavaPools(ctx, w, h, state);
+      this.drawCollapsingPlatforms(ctx, w, h, state);
+      this.drawHazards(ctx, w, h, state);
+      this.drawMovingObstacles(ctx, w, h, state);
+      this.drawStalagmites(ctx, w, h);
+      this.drawCrystals(ctx, w, h, state.elapsed);
+      this.drawLevelFeatures(ctx, w, h, state);
+      this.drawCollapseHazards(ctx, w, h, state);
+      this.drawCollectibles(ctx, w, h, state);
+      this.drawExplorer(ctx, w, h, state.player, state.elapsed);
+      this.drawCollectionEffect(ctx, w, h, state.collectionEffect);
+      this.drawCollapseEffects(ctx, w, h, state);
+      this.drawFog(ctx, w, h, state.elapsed);
+      this.drawMotes(ctx, state.elapsed);
     }
 
     drawDamageVignette(ctx, w, h, damageTimer) {
@@ -692,15 +881,16 @@
     }
 
     drawPlatforms(ctx, w, h, state) {
+      const theme = worldFor(state.level.number).theme;
       platformsForState(state).forEach(([x, y, width, height, id, moving], index) => {
         const left = w * x;
         const top = h * y;
         const span = w * width;
         const depth = h * height;
         const rock = ctx.createLinearGradient(0, top, 0, top + depth);
-        rock.addColorStop(0, moving ? "#73c7ca" : state.level.number === 2 ? "#4c5869" : index % 2 === 0 ? "#485343" : "#374236");
-        rock.addColorStop(0.22, state.level.number === 2 ? "#2d3747" : "#303a30");
-        rock.addColorStop(1, "#151c17");
+        rock.addColorStop(0, moving ? "#73c7ca" : theme ? `${theme.glow}aa` : state.level.number === 2 ? "#4c5869" : index % 2 === 0 ? "#485343" : "#374236");
+        rock.addColorStop(0.22, theme ? theme.background : state.level.number === 2 ? "#2d3747" : "#303a30");
+        rock.addColorStop(1, theme ? "#12131a" : "#151c17");
         ctx.fillStyle = rock;
         ctx.beginPath();
         ctx.moveTo(left, top + depth * 0.28);
@@ -714,7 +904,7 @@
 
         ctx.strokeStyle = moving
           ? "rgba(164, 248, 238, 0.8)"
-          : state.level.number === 2 ? "rgba(146, 186, 202, 0.3)" : "rgba(179, 194, 146, 0.24)";
+          : theme ? `${theme.glow}80` : state.level.number === 2 ? "rgba(146, 186, 202, 0.3)" : "rgba(179, 194, 146, 0.24)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(left + span * 0.18, top + 1);
@@ -899,9 +1089,10 @@
         return;
       }
 
+      const theme = world.theme;
       const floor = ctx.createLinearGradient(0, floorY, 0, h);
-      floor.addColorStop(0, "#303a2e");
-      floor.addColorStop(0.22, "#202a21");
+      floor.addColorStop(0, theme ? theme.floor : "#303a2e");
+      floor.addColorStop(0.22, theme ? theme.background : "#202a21");
       floor.addColorStop(1, "#101511");
       ctx.fillStyle = floor;
       ctx.beginPath();
@@ -920,7 +1111,7 @@
         ctx.fill();
       });
 
-      ctx.strokeStyle = "rgba(161, 181, 121, 0.2)";
+      ctx.strokeStyle = theme ? `${theme.glow}35` : "rgba(161, 181, 121, 0.2)";
       ctx.beginPath();
       ctx.moveTo(w * 0.36, h * 0.87);
       ctx.lineTo(w * 0.4, h * 0.86);
@@ -932,14 +1123,44 @@
       ctx.stroke();
     }
 
+    drawLavaPools(ctx, w, h, state) {
+      const pools = worldFor(state.level.number).lavaPools || [];
+      pools.forEach(([x, y, radius], index) => {
+        const centerX = w * x;
+        const surfaceY = h * y;
+        const width = w * radius;
+        const pulse = 0.82 + Math.sin(state.elapsed * 3 + index) * 0.12;
+        const glow = ctx.createRadialGradient(centerX, surfaceY, 0, centerX, surfaceY, width * 2.2);
+        glow.addColorStop(0, `rgba(255, 104, 35, ${0.38 * pulse})`);
+        glow.addColorStop(1, "rgba(255, 75, 25, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(centerX - width * 2.2, surfaceY - width, width * 4.4, width * 2);
+        ctx.fillStyle = "#401712";
+        ctx.beginPath();
+        ctx.ellipse(centerX, surfaceY, width, h * 0.018, 0, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 116, 35, ${0.75 * pulse})`;
+        ctx.beginPath();
+        ctx.ellipse(centerX, surfaceY - h * 0.003, width * 0.82, h * 0.009, 0, Math.PI, 0);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 218, 112, 0.8)";
+        ctx.lineWidth = Math.max(1, h * 0.002);
+        ctx.beginPath();
+        ctx.moveTo(centerX - width * 0.55, surfaceY - h * 0.006);
+        ctx.quadraticCurveTo(centerX, surfaceY - h * (0.012 + pulse * 0.006), centerX + width * 0.48, surfaceY - h * 0.004);
+        ctx.stroke();
+      });
+    }
+
     drawHazards(ctx, w, h, state) {
       const world = worldFor(state.level.number);
+      if (world.lavaPools) return;
       world.hazards.forEach(([x, y, radius], index) => {
         const centerX = w * x;
         const baseY = h * (y + 0.015);
         const halfWidth = w * radius;
         const height = h * (state.level.number === 2 ? 0.052 : index === 0 ? 0.038 : 0.045);
-        ctx.fillStyle = state.level.number === 2 ? "#171b25" : "#202a21";
+        ctx.fillStyle = world.theme ? "#17131b" : state.level.number === 2 ? "#171b25" : "#202a21";
         ctx.beginPath();
         ctx.moveTo(centerX - halfWidth, baseY);
         ctx.lineTo(centerX - halfWidth * 0.64, baseY - height * 0.6);
@@ -950,7 +1171,7 @@
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = state.level.number === 2
+        ctx.strokeStyle = world.theme ? `${world.theme.glow}a0` : state.level.number === 2
           ? "rgba(245, 126, 91, 0.58)"
           : "rgba(172, 188, 137, 0.32)";
         ctx.lineWidth = 1;
@@ -1086,7 +1307,7 @@
       ctx.save();
       const world = worldFor(state.level.number);
       const finalCollapse = state.level.number === 2;
-      const checkpointColor = finalCollapse ? "#63dbe2" : "#d5f36b";
+      const checkpointColor = finalCollapse ? "#63dbe2" : world.theme ? world.theme.glow : "#d5f36b";
 
       world.safeZones.forEach((zone, index) => {
         const centerX = w * (zone.x + zone.width / 2);
@@ -1184,7 +1405,71 @@
       ctx.beginPath();
       ctx.arc(exitX + doorWidth * 0.19, doorTop + doorHeight * 0.72, Math.max(1.5, w * 0.002), 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = finalCollapse ? "#c0f7f4" : "#d9e8ba";
+      if (world.exitType === "portal") {
+        const portalY = doorTop + doorHeight * 0.53;
+        const portalWidth = doorWidth * 0.42;
+        const portalHeight = doorHeight * 0.46;
+        const portalGlow = ctx.createRadialGradient(exitX, portalY, 0, exitX, portalY, portalHeight);
+        portalGlow.addColorStop(0, exitUnlocked ? "rgba(193, 244, 255, 0.82)" : "rgba(62, 115, 145, 0.42)");
+        portalGlow.addColorStop(0.55, exitUnlocked ? "rgba(74, 202, 244, 0.46)" : "rgba(58, 112, 149, 0.25)");
+        portalGlow.addColorStop(1, "rgba(34, 86, 126, 0)");
+        ctx.fillStyle = portalGlow;
+        ctx.beginPath();
+        ctx.ellipse(exitX, portalY, portalWidth, portalHeight, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = exitUnlocked ? "#a7f4ff" : "#6e9db5";
+        ctx.lineWidth = Math.max(2, w * 0.003);
+        ctx.beginPath();
+        ctx.ellipse(exitX, portalY, portalWidth * 0.76, portalHeight * 0.88, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(205, 250, 255, 0.78)";
+        ctx.lineWidth = Math.max(1, w * 0.0015);
+        ctx.beginPath();
+        ctx.ellipse(exitX, portalY, portalWidth * 0.5, portalHeight * 0.7, state.elapsed * 0.2, -0.5, Math.PI * 1.15);
+        ctx.stroke();
+        if (!exitUnlocked) {
+          ctx.strokeStyle = "rgba(209, 224, 222, 0.75)";
+          ctx.beginPath();
+          ctx.moveTo(exitX - portalWidth * 0.48, portalY);
+          ctx.lineTo(exitX + portalWidth * 0.48, portalY);
+          ctx.stroke();
+        }
+      } else if (world.exitType === "gate") {
+        ctx.fillStyle = "#301611";
+        ctx.fillRect(exitX - doorWidth * 0.35, doorTop + doorHeight * 0.3, doorWidth * 0.7, doorHeight * 0.7);
+        ctx.strokeStyle = exitUnlocked ? "#ff9d55" : "#a34a32";
+        ctx.lineWidth = Math.max(2, w * 0.002);
+        for (let index = -1; index <= 1; index += 1) {
+          const barX = exitX + doorWidth * index * 0.22;
+          ctx.beginPath();
+          ctx.moveTo(barX, doorTop + doorHeight * 0.3);
+          ctx.lineTo(barX, exitFloor - doorHeight * 0.02);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = "rgba(255, 172, 84, 0.72)";
+        ctx.lineWidth = Math.max(1, w * 0.0015);
+        ctx.beginPath();
+        ctx.moveTo(exitX - doorWidth * 0.28, exitFloor - doorHeight * 0.12);
+        ctx.lineTo(exitX - doorWidth * 0.08, exitFloor - doorHeight * 0.31);
+        ctx.lineTo(exitX + doorWidth * 0.04, exitFloor - doorHeight * 0.2);
+        ctx.lineTo(exitX + doorWidth * 0.24, exitFloor - doorHeight * 0.42);
+        ctx.stroke();
+      } else if (world.exitType === "lift") {
+        const liftY = exitFloor - h * 0.035;
+        ctx.fillStyle = "#2d2932";
+        ctx.fillRect(exitX - doorWidth * 0.72, liftY, doorWidth * 1.44, h * 0.025);
+        ctx.fillStyle = exitUnlocked ? "#ffd381" : "#b45d54";
+        ctx.fillRect(exitX - doorWidth * 0.62, liftY, doorWidth * 1.24, h * 0.008);
+        ctx.strokeStyle = "rgba(255, 196, 123, 0.8)";
+        ctx.lineWidth = Math.max(1, w * 0.0015);
+        ctx.beginPath();
+        ctx.moveTo(exitX - doorWidth * 0.52, liftY - h * 0.03);
+        ctx.lineTo(exitX - doorWidth * 0.52, liftY);
+        ctx.moveTo(exitX + doorWidth * 0.52, liftY - h * 0.03);
+        ctx.lineTo(exitX + doorWidth * 0.52, liftY);
+        ctx.stroke();
+      }
+      ctx.fillStyle = finalCollapse ? "#c0f7f4" : world.theme ? world.theme.glow : "#d9e8ba";
       ctx.font = `${Math.max(8, h * 0.014)}px Consolas, "Courier New", monospace`;
       ctx.textAlign = "center";
       ctx.fillText(exitUnlocked ? finalCollapse ? "FINAL EXIT" : "EXIT" : "LOCKED", exitX, doorTop - h * 0.025);
@@ -1192,11 +1477,10 @@
     }
 
     drawCollectibles(ctx, w, h, state) {
-      if (state.level.number === 2) {
+      if (state.level.number !== 1) {
         this.drawSurvivalItems(ctx, w, h, state);
         return;
       }
-      if (state.level.number !== 1) return;
       CAVE_WORLD.tools.forEach((tool, index) => {
         if (state.inventory[tool.id]) return;
 
@@ -1295,7 +1579,7 @@
     }
 
     drawSurvivalItems(ctx, w, h, state) {
-      FINAL_COLLAPSE_WORLD.survivalItems.forEach((item, index) => {
+      requiredItemsForLevel(state.level.number).forEach((item, index) => {
         if (state.inventory[item.id]) return;
 
         const x = w * item.x;
@@ -1398,7 +1682,7 @@
           ctx.strokeRect(-9, -8, 18, 13);
           ctx.fillStyle = "#75e2ed";
           ctx.fillRect(-3, 1, 6, 2);
-        } else {
+        } else if (item.id === "signal-beacon") {
           ctx.strokeStyle = "#7de6d1";
           ctx.lineWidth = 1.5;
           ctx.beginPath();
@@ -1421,10 +1705,54 @@
           ctx.fill();
           ctx.strokeStyle = "#b0f6e8";
           ctx.strokeRect(-8, -12, 16, 16);
+        } else if (state.level.number === 3) {
+          ctx.fillStyle = `${item.color}55`;
+          ctx.beginPath();
+          ctx.moveTo(0, -25);
+          ctx.lineTo(11, -11);
+          ctx.lineTo(0, 3);
+          ctx.lineTo(-11, -11);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = item.color;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+          ctx.beginPath();
+          ctx.moveTo(0, -21);
+          ctx.lineTo(1, -11);
+          ctx.lineTo(-6, -10);
+          ctx.stroke();
+        } else if (state.level.number === 4) {
+          ctx.fillStyle = "#33211e";
+          ctx.fillRect(-11, -13, 22, 17);
+          ctx.strokeStyle = item.color;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(-11, -13, 22, 17);
+          ctx.beginPath();
+          ctx.moveTo(-6, -13);
+          ctx.lineTo(-4, -19);
+          ctx.lineTo(4, -19);
+          ctx.lineTo(6, -13);
+          ctx.stroke();
+          ctx.fillStyle = item.color;
+          ctx.fillRect(-2, -8, 4, 8);
+          ctx.fillRect(-5, -5, 10, 3);
+        } else {
+          ctx.fillStyle = "#302735";
+          ctx.fillRect(-9, -15, 18, 21);
+          ctx.fillStyle = item.color;
+          ctx.fillRect(-6, -12, 12, 15);
+          ctx.fillRect(-3, -19, 6, 4);
+          ctx.fillStyle = "#fff4cb";
+          ctx.fillRect(-1, -10, 2, 9);
+          ctx.fillRect(-4, -7, 8, 2);
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+          ctx.strokeRect(-6, -12, 12, 15);
         }
         ctx.restore();
 
-        ctx.fillStyle = "#d7f0ee";
+        ctx.fillStyle = worldFor(state.level.number).theme ? "#f3eee1" : "#d7f0ee";
         ctx.font = `${Math.max(8, h * 0.011)}px Consolas, "Courier New", monospace`;
         ctx.textAlign = "center";
         ctx.fillText(item.name.toUpperCase(), x, y - h * 0.055);
@@ -1891,6 +2219,10 @@
       this.mainMenu = document.getElementById("main-menu");
       this.instructionsView = document.getElementById("instructions-view");
       this.controlsView = document.getElementById("controls-view");
+      this.levelSelectView = document.getElementById("level-select-view");
+      this.levelSelectHeading = document.getElementById("level-select-heading");
+      this.levelSelectButtons = Array.from(this.levelSelectView.querySelectorAll("[data-level-number]"));
+      this.levelSelectBackButton = document.getElementById("level-select-back-button");
       this.instructionsHeading = document.getElementById("instructions-heading");
       this.controlsHeading = document.getElementById("controls-heading");
       this.loadingBlock = document.getElementById("loading-block");
@@ -1920,6 +2252,7 @@
       this.completionCheckpoints = document.getElementById("completion-checkpoints");
       this.continueLevel2Button = document.getElementById("continue-level2-button");
       this.completionReturnButton = document.getElementById("completion-return-button");
+      this.playAgainButton = document.getElementById("play-again-button");
       this.levelBadge = document.getElementById("level-badge");
       this.sceneSector = document.getElementById("scene-sector");
       this.sceneArea = document.getElementById("scene-area");
@@ -1927,6 +2260,7 @@
       this.gameMessage = document.getElementById("game-message");
       this.levelObjective = document.getElementById("level-objective");
       this.toolProgress = document.getElementById("tool-progress");
+      this.fieldKitSection = document.getElementById("field-kit-section");
       this.survivalItemsSection = document.getElementById("survival-items-section");
       this.survivalItemProgress = document.getElementById("survival-item-progress");
       this.survivalInventory = document.getElementById("survival-inventory");
@@ -1942,6 +2276,7 @@
       this.soundEnabled = true;
       this.volume = Number(this.soundVolume.value) / 100;
       this.menuReturnFocus = null;
+      this.unlockedLevel = readUnlockedLevel();
       this.audioContext = null;
       this.masterGain = null;
       this.audioUnavailable = false;
@@ -2034,9 +2369,14 @@
             this.controlsButton.addEventListener("click", this.handleControls);
             this.instructionsBackButton.addEventListener("click", this.handleMenuBack);
             this.controlsBackButton.addEventListener("click", this.handleMenuBack);
+            this.levelSelectBackButton.addEventListener("click", this.handleMenuBack);
+            this.levelSelectButtons.forEach((button) => {
+              button.addEventListener("click", (event) => this.handleLevelSelect(event));
+            });
             this.soundToggle.addEventListener("click", this.handleSoundToggle);
             this.soundVolume.addEventListener("input", this.handleVolumeChange);
             this.continueLevel2Button.addEventListener("click", this.handleContinueLevel2);
+            this.playAgainButton.addEventListener("click", this.handlePlayAgain);
             this.pauseButton.addEventListener("click", this.handlePause);
             this.returnButton.addEventListener("click", this.handleReturn);
             this.completionReturnButton.addEventListener("click", this.handleReturn);
@@ -2079,6 +2419,7 @@
     handleMenuBack() {
       this.instructionsView.hidden = true;
       this.controlsView.hidden = true;
+      this.levelSelectView.hidden = true;
       this.mainMenu.hidden = false;
       const returnFocus = this.menuReturnFocus || this.beginButton;
       this.menuReturnFocus = null;
@@ -2161,7 +2502,7 @@
         if (this.state.healthDamageTimer === 0) this.healthHud.dataset.damaged = "false";
       }
       if (this.state.mode !== "playing" || this.state.level.complete || this.state.level.gameOver) return;
-      if (this.state.level.number === 2) {
+      if (Number.isFinite(this.state.level.timeRemaining)) {
         this.advanceChallengeTimer(elapsedDelta);
         if (this.state.level.gameOver) return;
       }
@@ -2364,7 +2705,7 @@
 
     updateChallengeTimerHud() {
       const level = this.state.level;
-      const visible = level.number === 2;
+      const visible = Number.isFinite(level.timeRemaining);
       this.challengeTimer.hidden = !visible;
       if (!visible) return;
 
@@ -2796,19 +3137,16 @@
       }
 
       if (this.isAtExit(player)) {
-        const levelTwo = this.state.level.number === 2;
         const message = this.hasAllRequiredItems()
-          ? levelTwo ? "Final exit unlocked. Press E to escape." : "Exit unlocked. Press E to leave the cave."
-          : levelTwo
-            ? "Final exit sealed. Collect all five survival items first."
-            : "The exit is locked. Collect all three tools first.";
+          ? `Exit unlocked. ${world.exitLabel || "Press E to escape."}`
+          : `Exit sealed. Collect all ${requiredItemsForLevel(this.state.level.number).length} ${world.itemLabel || "tools"} first.`;
         if (this.gameMessage.textContent !== message) this.gameMessage.textContent = message;
       }
     }
 
     completeLevel() {
       const player = this.state.player;
-      const finalLevel = this.state.level.number === 2;
+      const finalLevel = this.state.level.number === LEVEL_WORLDS.length;
       if (
         this.state.level.complete ||
         this.state.level.gameOver ||
@@ -2841,20 +3179,28 @@
       this.stopLoop();
       this.gameScreen.hidden = true;
       this.completionScreen.dataset.state = nextMode;
-      this.completionHeading.textContent = finalLevel ? "VICTORY" : "CAVE ESCAPE COMPLETE";
+      this.completionHeading.textContent = finalLevel ? "GAME COMPLETED" : "LEVEL COMPLETE";
       this.completionMessage.textContent = finalLevel
-        ? "You crossed the last chasm and escaped the final collapse."
-        : "You escaped the cave with the complete survival kit.";
-      this.completionBadge.textContent = finalLevel
-        ? "FINAL COLLAPSE / VICTORY"
-        : "CAVE ESCAPE / LEVEL 1";
+        ? "You survived the final collapse and escaped the mountain. The entire cave is behind you."
+        : `${this.getWorld().name} cleared. The next descent is now unlocked.`;
+      this.completionBadge.textContent = `${this.getWorld().name} / LEVEL ${this.state.level.number}`;
+      this.completionScore.closest(".completion-stat").querySelector("span").textContent =
+        finalLevel ? "TOTAL SCORE" : "FINAL SCORE";
+      if (!finalLevel) {
+        this.unlockedLevel = Math.max(this.unlockedLevel, this.state.level.number + 1);
+        saveUnlockedLevel(this.unlockedLevel);
+      }
       this.continueLevel2Button.hidden = finalLevel;
+      if (!finalLevel) {
+        this.continueLevel2Button.querySelector("span").textContent = `CONTINUE TO LEVEL ${this.state.level.number + 1}`;
+      }
+      this.playAgainButton.hidden = !finalLevel;
       this.completionReturnButton.textContent = "RETURN TO MAIN MENU";
       this.syncMobileInput();
       this.updateCompletionSummary();
       this.completionScreen.hidden = false;
       this.canvas.setAttribute("aria-label", `${this.getWorld().name} completed with the final exit open`);
-      (finalLevel ? this.completionReturnButton : this.continueLevel2Button).focus();
+      (finalLevel ? this.playAgainButton : this.continueLevel2Button).focus();
     }
 
     updateCompletionSummary() {
@@ -2878,13 +3224,18 @@
     handleContinueLevel2() {
       if (
         this.state.mode !== "completed" ||
-        this.state.level.number !== 1 ||
+        this.state.level.number >= LEVEL_WORLDS.length ||
         !this.state.level.complete ||
-        !this.hasAllTools()
+        this.state.level.number + 1 > this.unlockedLevel
       ) {
         return;
       }
-      this.startLevel(2, false, this.state.player.health);
+      this.startLevel(this.state.level.number + 1, false, this.state.player.health);
+    }
+
+    handlePlayAgain() {
+      if (this.state.mode !== "victory" || this.state.level.number !== LEVEL_WORLDS.length) return;
+      this.startLevel(1, true, MAX_HEALTH);
     }
 
     updateLevelObjective() {
@@ -2893,27 +3244,44 @@
       const checkpointTotal = world.checkpoints.length - 1;
       const requiredItems = requiredItemsForLevel(this.state.level.number);
       const itemsCollected = requiredItems.filter((item) => this.state.inventory[item.id]).length;
-      this.levelObjective.textContent = this.state.level.complete
-        ? this.state.level.number === 2
-          ? "Final objective complete — the cave is behind you."
-          : "Objective complete — you escaped the cave."
-        : this.state.level.number === 2
-          ? itemsCollected === requiredItems.length
-            ? `All five survival items secured. Reach the final exit and press E. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
-            : `Collect survival items (${itemsCollected}/${requiredItems.length}), then reach the final exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
-          : itemsCollected === requiredItems.length
-            ? `Tools secured. Reach the exit and press E. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
-            : `Collect all tools (${itemsCollected}/${requiredItems.length}), then reach the exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`;
+      if (this.state.level.complete) {
+        this.levelObjective.textContent = this.state.level.number === LEVEL_WORLDS.length
+          ? "Final escape complete — the cave is behind you."
+          : "Objective complete — the next level is unlocked.";
+      } else if (this.state.level.number === 1) {
+        this.levelObjective.textContent = itemsCollected === requiredItems.length
+          ? `Tools secured. Reach the exit and press E. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
+          : `Collect all tools (${itemsCollected}/${requiredItems.length}), then reach the exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`;
+      } else if (this.state.level.number === 2) {
+        this.levelObjective.textContent = itemsCollected === requiredItems.length
+          ? `All five survival items secured. Reach the final exit and press E. Checkpoints: ${checkpointCount}/${checkpointTotal}.`
+          : `Collect survival items (${itemsCollected}/${requiredItems.length}), then reach the final exit. Checkpoints: ${checkpointCount}/${checkpointTotal}.`;
+      } else {
+        this.levelObjective.textContent = itemsCollected === requiredItems.length
+          ? `All ${requiredItems.length} ${world.itemLabel} secured. ${world.exitLabel || "Reach the exit and press E."} Checkpoints: ${checkpointCount}/${checkpointTotal}.`
+          : `${world.objective} (${itemsCollected}/${requiredItems.length}) Checkpoints: ${checkpointCount}/${checkpointTotal}.`;
+      }
     }
 
     updateInventoryHud() {
-      const levelTwo = this.state.level.number === 2;
+      const levelNumber = this.state.level.number;
+      const levelOne = levelNumber === 1;
+      const levelTwo = levelNumber === 2;
+      const requiredItems = requiredItemsForLevel(levelNumber);
       const toolsCollected = CAVE_WORLD.tools.filter((tool) => this.state.inventory[tool.id]).length;
-      const itemsCollected = FINAL_COLLAPSE_WORLD.survivalItems.filter((item) => this.state.inventory[item.id]).length;
+      const itemsCollected = requiredItems.filter((item) => this.state.inventory[item.id]).length;
+      this.fieldKitSection.hidden = !levelOne;
       this.toolProgress.textContent = `${toolsCollected} / ${CAVE_WORLD.tools.length} TOOLS`;
-      this.survivalItemProgress.textContent = `${itemsCollected} / ${FINAL_COLLAPSE_WORLD.survivalItems.length} ITEMS`;
-      this.survivalItemsSection.hidden = !levelTwo;
-      this.survivalInventory.hidden = !levelTwo;
+      this.survivalItemProgress.textContent = `${itemsCollected} / ${requiredItems.length} ${levelTwo ? "ITEMS" : "OBJECTIVES"}`;
+      this.survivalItemsSection.hidden = levelOne;
+      this.survivalInventory.hidden = levelOne;
+      this.survivalItemsSection.querySelector(".inventory-heading > span").textContent =
+        levelTwo ? "SURVIVAL ITEMS" : `${this.getWorld().itemLabel || "SURVIVAL ITEMS"}`.toUpperCase();
+      this.survivalInventory.setAttribute("aria-label", `${this.getWorld().name} collectible inventory`);
+      this.survivalInventory.querySelectorAll("[data-generated='true']").forEach((slot) => slot.remove());
+      this.survivalInventory.querySelectorAll(".tool-slot[id]").forEach((slot) => {
+        slot.hidden = !levelTwo;
+      });
       CAVE_WORLD.tools.forEach((item) => {
         const collected = this.state.inventory[item.id];
         const slot = document.getElementById(`tool-slot-${item.id}`);
@@ -2921,13 +3289,41 @@
         slot.setAttribute("aria-label", `${item.name} ${collected ? "collected" : "not collected"}`);
         slot.querySelector(".tool-status").textContent = collected ? "COLLECTED" : "NEEDED";
       });
-      FINAL_COLLAPSE_WORLD.survivalItems.forEach((item) => {
-        const collected = this.state.inventory[item.id];
-        const slot = document.getElementById(`tool-slot-${item.id}`);
-        slot.dataset.collected = String(collected);
-        slot.setAttribute("aria-label", `${item.name} ${collected ? "collected" : "not collected"}`);
-        slot.querySelector(".tool-status").textContent = collected ? "COLLECTED" : "NEEDED";
-      });
+      if (levelTwo) {
+        requiredItems.forEach((item) => {
+          const collected = this.state.inventory[item.id];
+          const slot = document.getElementById(`tool-slot-${item.id}`);
+          slot.dataset.collected = String(collected);
+          slot.setAttribute("aria-label", `${item.name} ${collected ? "collected" : "not collected"}`);
+          slot.querySelector(".tool-status").textContent = collected ? "COLLECTED" : "NEEDED";
+        });
+      } else if (!levelOne) {
+        if (!levelTwo) {
+          requiredItems.forEach((item) => {
+            const collected = this.state.inventory[item.id];
+            const slot = document.createElement("li");
+            slot.className = "tool-slot";
+            slot.dataset.generated = "true";
+            slot.dataset.collected = String(collected);
+            slot.setAttribute("aria-label", `${item.name} ${collected ? "collected" : "not collected"}`);
+            const details = document.createElement("span");
+            details.className = "tool-details";
+            const name = document.createElement("span");
+            name.className = "tool-name";
+            name.textContent = item.name;
+            const status = document.createElement("span");
+            status.className = "tool-status";
+            status.textContent = collected ? "COLLECTED" : "NEEDED";
+            details.append(name, status);
+            slot.append(details);
+            this.survivalInventory.append(slot);
+          });
+        }
+      } else {
+        this.survivalInventory.querySelectorAll(".tool-slot[id]").forEach((slot) => {
+          slot.hidden = false;
+        });
+      }
       this.updateLevelObjective();
     }
 
@@ -2958,10 +3354,28 @@
 
     handleStart() {
       if (this.state.mode !== "title") return;
-      const newRun = this.state.level.complete || this.state.level.gameOver;
-      const levelNumber = newRun ? 1 : this.state.level.number;
-      const health = levelNumber === 1 || newRun ? MAX_HEALTH : this.state.player.health;
-      this.startLevel(levelNumber, newRun, health);
+      this.mainMenu.hidden = true;
+      this.instructionsView.hidden = true;
+      this.controlsView.hidden = true;
+      this.levelSelectView.hidden = false;
+      this.updateLevelSelection();
+      this.levelSelectHeading.focus();
+    }
+
+    updateLevelSelection() {
+      this.levelSelectButtons.forEach((button) => {
+        const levelNumber = Number(button.dataset.levelNumber);
+        const unlocked = levelNumber <= this.unlockedLevel;
+        button.disabled = !unlocked;
+        button.querySelector("small").textContent = unlocked ? "UNLOCKED" : "LOCKED";
+        button.setAttribute("aria-label", `Level ${levelNumber}: ${LEVEL_WORLDS[levelNumber - 1].name}${unlocked ? ", unlocked" : ", locked"}`);
+      });
+    }
+
+    handleLevelSelect(event) {
+      const levelNumber = Number(event.currentTarget.dataset.levelNumber);
+      if (!Number.isInteger(levelNumber) || levelNumber < 1 || levelNumber > this.unlockedLevel) return;
+      this.startLevel(levelNumber, true, MAX_HEALTH);
     }
 
     handleRestart() {
@@ -2971,13 +3385,17 @@
     }
 
     startLevel(levelNumber = 1, resetProgress = false, health = MAX_HEALTH, restarting = false) {
-      const allowedSourceModes = restarting ? ["paused", "gameover"] : ["title", "completed"];
+      const allowedSourceModes = restarting ? ["paused", "gameover"] : ["title", "completed", "victory"];
       if (!allowedSourceModes.includes(this.state.mode)) {
         console.warn(`Blocked level start from game state: ${this.state.mode}.`);
         return false;
       }
-      if (![1, 2].includes(levelNumber)) {
+      if (!Number.isInteger(levelNumber) || levelNumber < 1 || levelNumber > LEVEL_WORLDS.length) {
         console.error(`Cannot start invalid level number: ${levelNumber}.`);
+        return false;
+      }
+      if (!restarting && levelNumber > this.unlockedLevel) {
+        console.warn(`Blocked locked level start: ${levelNumber}.`);
         return false;
       }
       if (!this.transitionTo("playing")) return false;
@@ -3000,7 +3418,8 @@
       this.state.level.complete = false;
       this.state.level.gameOver = false;
       this.state.level.gameOverReason = null;
-      this.state.level.timeRemaining = levelNumber === 2 ? LEVEL_TWO_SURVIVAL_SECONDS : null;
+      this.state.level.timeRemaining = world.challengeSeconds ||
+        (levelNumber === 2 ? LEVEL_TWO_SURVIVAL_SECONDS : null);
       this.state.level.scoreAtStart = this.state.score;
       this.state.level.inventoryAtStart = { ...this.state.inventory };
       this.state.healthDamageTimer = 0;
@@ -3012,8 +3431,9 @@
       this.state.player.health = health;
       this.clearInput();
       this.sceneSector.textContent = `SECTOR ${String(levelNumber).padStart(2, "0")}`;
-      this.sceneArea.textContent = levelNumber === 2 ? "THE RIFT" : "THE ENTRANCE";
+      this.sceneArea.textContent = world.name;
       this.completionScreen.hidden = true;
+      this.levelSelectView.hidden = true;
       this.startupScreen.hidden = true;
       this.gameScreen.hidden = false;
       this.canvas.setAttribute(
@@ -3108,6 +3528,7 @@
       this.state.collectionEffect = null;
       this.instructionsView.hidden = true;
       this.controlsView.hidden = true;
+      this.levelSelectView.hidden = true;
       this.mainMenu.hidden = false;
       this.menuReturnFocus = null;
       this.resetCollapseState();
@@ -3133,16 +3554,21 @@
         if (this.hasAllRequiredItems()) {
           this.completeLevel();
         } else {
+          const world = this.getWorld();
           this.gameMessage.textContent = this.state.level.number === 2
             ? "Final exit sealed. Collect all five survival items first."
-            : "The exit is locked. Collect all three tools first.";
+            : this.state.level.number === 1
+              ? "The exit is locked. Collect all three tools first."
+              : `Exit sealed. Collect all ${requiredItemsForLevel(this.state.level.number).length} ${world.itemLabel} first.`;
         }
         return;
       }
 
-      if (this.state.level.number === 2) {
-        const centerY = player.y - FINAL_COLLAPSE_WORLD.playerHeight / 2;
-        const item = FINAL_COLLAPSE_WORLD.survivalItems.find((survivalItem) =>
+      if (this.state.level.number !== 1) {
+        const world = this.getWorld();
+        const centerY = player.y - world.playerHeight / 2;
+        const items = requiredItemsForLevel(this.state.level.number);
+        const item = items.find((survivalItem) =>
           Math.abs(player.x - survivalItem.x) <= survivalItem.radiusX &&
           Math.abs(centerY - survivalItem.y) <= survivalItem.radiusY
         );
@@ -3151,7 +3577,7 @@
             this.gameMessage.textContent = `${item.name} is already in your pack.`;
             return;
           }
-          this.collectSurvivalItem(item);
+          this.collectItem(item, items, world.itemLabel || "survival items");
           return;
         }
         this.gameMessage.textContent = "No survival item is within reach.";
@@ -3470,7 +3896,7 @@
         !event.repeat &&
         key === "escape" &&
         this.state.mode === "title" &&
-        (!this.instructionsView.hidden || !this.controlsView.hidden)
+        (!this.instructionsView.hidden || !this.controlsView.hidden || !this.levelSelectView.hidden)
       ) {
         event.preventDefault();
         this.handleMenuBack();

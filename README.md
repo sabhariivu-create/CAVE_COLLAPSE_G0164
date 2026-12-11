@@ -1,19 +1,19 @@
 # CAVE COLLAPSE
 
 **Game ID:** G0164  
-**Status:** Phase 20 — final polish and GitHub Pages preparation
+**Status:** Five-level playable release
 
-CAVE COLLAPSE is an original, responsive 2D cave-survival game built with HTML5 Canvas, CSS, and vanilla JavaScript. Explore two underground levels, collect essential gear, avoid cave hazards, and escape before the final collapse. The game is self-contained: it needs no backend, build step, package installation, external assets, or network requests to play.
+CAVE COLLAPSE is an original, responsive 2D cave-survival game built with HTML5 Canvas, CSS, and vanilla JavaScript. Explore five underground levels, collect essential gear, avoid cave hazards, and escape before the final collapse. The game is self-contained: it needs no backend, build step, package installation, external assets, or network requests to play.
 
 ## Features
 
-- Two playable levels: **Cave Escape** (easy) and **Final Collapse** (hard).
+- Five sequential levels: **Cave Escape**, **Final Collapse**, **The Crystal Caverns**, **The Lava Chamber**, and **The Final Collapse**.
 - Original Canvas cave environments, explorer animations, crystals, torches, fog, dust, lighting, and collapse effects.
 - Platforming physics, checkpoints, health, scoring, collectible inventories, and exit objectives.
-- Level 1 tools: Torch, Rope, and Pickaxe. Level 2 survival items: Field Medkit, Air Filter, Emergency Flare, Crystal Cell, and Signal Beacon.
-- Falling rocks, rolling boulders, floor hazards, moving platforms, and unstable platforms with warnings and recovery.
-- A 90-second Level 2 timer with warning and critical states.
-- Main menu, pause/resume, level completion, final victory, Game Over, restart, and return-to-menu flows.
+- Level-specific tools and objectives, including crystal cores, heat-shield tools, and five final escape charges.
+- Falling rocks, rolling boulders, lava pools, floor hazards, moving platforms, fire traps, and unstable platforms with warnings and recovery.
+- A 90-second Level 2 timer and a 75-second final escape countdown, both with warning and critical states.
+- Main menu, five-level selection with saved unlock progress, pause/resume, level completion, GAME COMPLETED, Game Over, restart, and Play Again flows.
 - Generated sound effects and cave ambience with sound toggle and volume control. Gameplay continues if Web Audio is unavailable.
 - Responsive layouts, touch controls, multi-touch input, scroll locking during gameplay, and reduced-motion support.
 
@@ -21,11 +21,11 @@ CAVE COLLAPSE is an original, responsive 2D cave-survival game built with HTML5 
 
 Open `index.html` in a modern browser and choose **Play Game**. No server is required for local play.
 
-In **Cave Escape**, collect the Torch, Rope, and Pickaxe to unlock the exit. Continue to **Final Collapse**, collect all five survival items, and reach the final exit before the 90-second timer expires. The HUD shows the player's three health points, score, level objectives, and collectible progress. Damage grants brief invulnerability.
+In **Cave Escape**, collect the Torch, Rope, and Pickaxe to unlock the exit. Complete each level to unlock the next; progress is saved in browser storage. The Crystal Caverns requires four crystal cores, the Lava Chamber requires four survival tools, and The Final Collapse requires five escape charges and a sprint to the lift before its 75-second timer expires. The HUD shows the player's three health points, score, level objectives, and collectible progress. Damage grants brief invulnerability.
 
-Items award 100 points each; newly reached checkpoints award 250 points. The Level 2 timer stops while paused and after winning. A run ends if health reaches zero or the timer expires. Restarting Level 1 starts a fresh run; restarting Level 2 resets that level's items and restores the score and inventory carried into it.
+Items award 100 points each; newly reached checkpoints award 250 points. Timers stop while paused and after winning. A run ends if health reaches zero or a countdown expires. Continuing to the next level carries health, score, and collected items forward. Restarting a level restores its starting score and inventory; selecting a level from the level-selection screen begins a fresh run.
 
-Gameplay pauses automatically when the browser tab becomes hidden, so the Level 2 timer does not continue while you are away. Resume manually when you return.
+Gameplay pauses automatically when the browser tab becomes hidden, so cave countdowns do not continue while you are away. Resume manually when you return.
 
 ## Controls
 

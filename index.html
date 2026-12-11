@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#101311">
-    <meta name="description" content="Explore two caves, collect survival gear, and escape the collapse in this original 2D HTML5 survival game.">
+    <meta name="description" content="Explore five caves, collect survival gear, and escape the collapse in this original 2D HTML5 survival game.">
     <title>CAVE COLLAPSE | G0164</title>
     <link rel="stylesheet" href="style.css">
     <script src="game.js" defer></script>
@@ -64,8 +64,8 @@
           <section class="menu-view menu-detail" id="instructions-view" aria-labelledby="instructions-heading" hidden>
             <h2 id="instructions-heading" tabindex="-1">INSTRUCTIONS</h2>
             <ul class="menu-detail-list">
-              <li><strong>Cave Escape:</strong> collect the Torch, Rope, and Pickaxe to unlock the exit.</li>
-              <li><strong>Final Collapse:</strong> survive the 90-second countdown, collect five survival items, and reach the final exit.</li>
+              <li><strong>Five-level descent:</strong> collect each cave's tools or objective items, then reach its exit to unlock the next level.</li>
+              <li><strong>Final Collapse:</strong> collect five escape charges and reach the lift before the 75-second countdown ends.</li>
               <li>Watch for hazards and warning markers. Checkpoints mark your progress through the cave.</li>
               <li>Gameplay pauses when this tab is hidden. Resume with <kbd>Esc</kbd>, <kbd>P</kbd>, or the on-screen button.</li>
             </ul>
@@ -84,6 +84,19 @@
               <li><kbd>TOUCH</kbd><span>Hold arrows; tap Jump / Use</span></li>
             </ul>
             <button class="secondary-button menu-back-button" id="controls-back-button" type="button">BACK TO MENU</button>
+          </section>
+
+          <section class="menu-view menu-detail level-select-view" id="level-select-view" aria-labelledby="level-select-heading" hidden>
+            <h2 id="level-select-heading" tabindex="-1">CHOOSE YOUR DESCENT</h2>
+            <p class="level-select-copy">Complete each cave to unlock the next. Your expedition progress is saved.</p>
+            <ol class="level-select-list" id="level-select-list" aria-label="Five cave levels">
+              <li><button class="level-select-button" type="button" data-level-number="1"><span>LEVEL 1</span><strong>Cave Escape</strong><small>UNLOCKED</small></button></li>
+              <li><button class="level-select-button" type="button" data-level-number="2" disabled><span>LEVEL 2</span><strong>Final Collapse</strong><small>LOCKED</small></button></li>
+              <li><button class="level-select-button" type="button" data-level-number="3" disabled><span>LEVEL 3</span><strong>The Crystal Caverns</strong><small>LOCKED</small></button></li>
+              <li><button class="level-select-button" type="button" data-level-number="4" disabled><span>LEVEL 4</span><strong>The Lava Chamber</strong><small>LOCKED</small></button></li>
+              <li><button class="level-select-button" type="button" data-level-number="5" disabled><span>LEVEL 5</span><strong>The Final Collapse</strong><small>LOCKED</small></button></li>
+            </ol>
+            <button class="secondary-button menu-back-button" id="level-select-back-button" type="button">BACK TO MENU</button>
           </section>
 
           <p class="error-message" id="error-message" role="alert" hidden></p>
@@ -237,6 +250,9 @@
           <button class="primary-button" id="continue-level2-button" type="button">
             <span>CONTINUE TO LEVEL 2</span><span class="button-arrow" aria-hidden="true">↗</span>
           </button>
+          <button class="primary-button" id="play-again-button" type="button" hidden>
+            <span>PLAY AGAIN</span><span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
           <button class="secondary-button" id="completion-return-button" type="button">RETURN TO MAIN MENU</button>
         </section>
 
@@ -246,7 +262,7 @@
       </section>
 
       <footer class="page-footer">
-        <span>TWO LEVELS <span class="build-divider">·</span> ONE ESCAPE</span>
+        <span>FIVE LEVELS <span class="build-divider">·</span> ONE ESCAPE</span>
         <span class="footer-center"><span class="status-dot"></span> SYSTEMS NOMINAL</span>
         <span>HTML5 CANVAS <span class="build-divider">·</span> BUILD 01</span>
       </footer>
